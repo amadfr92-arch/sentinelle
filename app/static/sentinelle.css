@@ -1226,6 +1226,31 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
   }
   .bouton-rond .ico { width: 30px; height: 30px; stroke-width: 2.4; }
   .onglet-central:active .bouton-rond { transform: translateX(-50%) scale(.93); }
+  /* Loupe de verre façon iOS 26 (suit le pouce) et pastille de l'onglet actif */
+  .barre-onglets { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .barre-onglets > a, .barre-onglets > button { position: relative; z-index: 1; -webkit-user-drag: none; }
+  .barre-onglets .ico { pointer-events: none; }
+  .indicateur { position: absolute; left: 0; top: 7px; bottom: 7px; width: 0; border-radius: 999px; pointer-events: none; opacity: 0;
+    background: rgba(255,255,255,.13); box-shadow: inset 0 1px 0 rgba(255,255,255,.16); }
+  .barre-onglets.pret .indicateur { transition: transform .42s cubic-bezier(.3, 1.35, .45, 1), width .42s, opacity .2s; }
+  .barre-onglets.glisse .indicateur { opacity: 0 !important; }
+  .loupe { position: absolute; z-index: 0; left: 0; top: -10px; bottom: -10px; width: calc((100% - 12px) / 5 * 1.55); border-radius: 999px; pointer-events: none;
+    opacity: 0; scale: .55; transition: opacity .16s ease, scale .38s cubic-bezier(.3, 1.6, .5, 1), transform .09s linear;
+    background: radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,.16), rgba(255,255,255,.03) 60%);
+    -webkit-backdrop-filter: saturate(185%) brightness(1.2); backdrop-filter: saturate(185%) brightness(1.2);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.5), inset 3px 4px 7px rgba(255,255,255,.42), inset -4px -5px 9px rgba(110,200,255,.38),
+      inset 5px -3px 12px rgba(255,110,210,.26), inset -6px 4px 12px rgba(140,255,150,.22), 0 10px 24px rgba(5, 3, 15, .32); }
+  .loupe::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px; opacity: .8; filter: blur(.8px);
+    background: conic-gradient(from 210deg, #7ee8ff, #b2ff8f, #ffe27a, #ff8ad8, #9aa5ff, #7ee8ff);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .loupe::after { content: ""; position: absolute; left: 18%; right: 18%; top: 5px; height: 30%; border-radius: 999px; background: linear-gradient(rgba(255,255,255,.4), transparent); }
+  .barre-onglets.glisse .loupe { opacity: 1; scale: 1; }
+  .onglet-ico, .barre-onglets > a > span:last-child, .barre-onglets > button > span:last-child { transition: transform .25s cubic-bezier(.3, 1.5, .5, 1), color .15s; }
+  .barre-onglets .sous-loupe { color: #6fc0ff !important; }
+  .barre-onglets .sous-loupe .onglet-ico { transform: scale(1.28) translateY(-2px); }
+  .barre-onglets .sous-loupe > span:last-child { transform: scale(1.14); }
+  .barre-onglets .onglet-central.sous-loupe .bouton-rond { transform: translateX(-50%) scale(1.1); }
+  .barre-onglets .onglet-central.sous-loupe > span:last-child { transform: scale(1.1); }
   .notif { padding: 12px 14px; gap: 12px; }
   .notif-actions > form, .notif-actions button { flex: 1; } .notif-actions button { width: 100%; }
 }
@@ -1239,4 +1264,4 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .liste-plus a .ico { width: 22px; height: 22px; flex: none; }
 .liste-plus span { display: flex; flex-direction: column; font-weight: 600; }
 .liste-plus small { font-weight: 400; color: var(--texte-2); font-size: .78rem; }
-@media (prefers-reduced-motion: reduce) { .feuille-plus[open] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .feuille-plus[open] { animation: none; } .loupe, .barre-onglets.pret .indicateur, .onglet-ico { transition: none !important; } }

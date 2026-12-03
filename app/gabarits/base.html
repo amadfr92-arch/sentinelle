@@ -75,6 +75,51 @@
   const plus = document.getElementById("feuille-plus");
   document.querySelector("[data-plus]")?.addEventListener("click", () => plus.showModal());
   plus?.addEventListener("click", (e) => { if (e.target === plus) plus.close(); });  // toucher à côté ferme le panneau
+  // Barre d'onglets façon iOS 26 : en glissant le pouce, une loupe de verre suit le doigt et grossit l'onglet survolé ;
+  // au lâcher, l'onglet sous le doigt s'ouvre et la pastille de sélection glisse jusqu'à lui.
+  const barre = document.querySelector(".barre-onglets");
+  if (barre && window.PointerEvent) {
+    const items = [...barre.querySelectorAll(":scope > a, :scope > button")];
+    const ind = document.createElement("span"); ind.className = "indicateur"; ind.setAttribute("aria-hidden", "true"); barre.prepend(ind);
+    const loupe = document.createElement("span"); loupe.className = "loupe"; loupe.setAttribute("aria-hidden", "true"); barre.append(loupe);
+    const sous = (x) => { let m = null, d = Infinity; for (const el of items) { const r = el.getBoundingClientRect(), e = Math.abs(r.left + r.width / 2 - x); if (e < d) { d = e; m = el; } } return m; };
+    const placerInd = (el) => {
+      if (!el || el.classList.contains("onglet-central")) { ind.style.opacity = 0; return; }
+      const rb = barre.getBoundingClientRect(), r = el.getBoundingClientRect();
+      ind.style.width = r.width + "px"; ind.style.transform = `translateX(${r.left - rb.left - barre.clientLeft}px)`; ind.style.opacity = 1;
+    };
+    const courant = () => items.find((el) => el.hasAttribute("aria-current"));
+    placerInd(courant()); requestAnimationFrame(() => barre.classList.add("pret"));
+    addEventListener("resize", () => placerInd(courant()));
+    let suivi = null, cible = null;
+    const bouger = (x) => {
+      const rb = barre.getBoundingClientRect(), w = loupe.offsetWidth;
+      const cx = Math.min(Math.max(x - rb.left, w / 2 - 6), rb.width - w / 2 + 6);
+      loupe.style.transform = `translateX(${cx - w / 2 - barre.clientLeft}px)`;
+      cible = sous(x); items.forEach((el) => el.classList.toggle("sous-loupe", el === cible));
+    };
+    const finir = (ouvrir) => {
+      suivi = null; barre.classList.remove("glisse"); items.forEach((el) => el.classList.remove("sous-loupe"));
+      if (!ouvrir || !cible) return;
+      if (cible.matches("[data-plus]")) { plus.showModal(); return; }
+      if (cible.hasAttribute("aria-current")) return;
+      items.forEach((el) => el.removeAttribute("aria-current")); cible.setAttribute("aria-current", "page"); placerInd(cible);
+      const href = cible.href; setTimeout(() => { location.href = href; }, 170);
+    };
+    barre.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
+      suivi = e.pointerId; barre.setPointerCapture(e.pointerId); bouger(e.clientX);
+      loupe.getBoundingClientRect(); barre.classList.add("glisse");  // position posée avant l'apparition : pas de glissement depuis la gauche
+      if (navigator.vibrate) navigator.vibrate(5);
+    });
+    barre.addEventListener("pointermove", (e) => { if (e.pointerId === suivi) bouger(e.clientX); });
+    barre.addEventListener("pointerup", (e) => { if (e.pointerId === suivi) finir(true); });
+    barre.addEventListener("pointercancel", () => finir(false));
+    barre.addEventListener("dragstart", (e) => e.preventDefault());  // sinon le glisser natif d'un lien interrompt le suivi du doigt
+    barre.addEventListener("lostpointercapture", () => { if (suivi !== null) finir(false); });
+    // Les appuis sont gérés ci-dessus ; on n'annule que le clic « souris/doigt » (detail > 0), pas celui du clavier.
+    barre.addEventListener("click", (e) => { if (e.detail) { e.preventDefault(); e.stopPropagation(); } }, true);
+  }
 })();
 // Mise à jour douce de toute la page : récupère la nouvelle version en arrière-plan et remplace seulement le contenu
 // des blocs marqués data-rafraichir (aucune page blanche, aucune animation rejouée). Les zones en direct sont exclues.
