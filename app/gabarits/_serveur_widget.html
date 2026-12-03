@@ -1,0 +1,43 @@
+{% from "_icones.html" import icone %}
+{# Widget serveur de la vue d'ensemble, en anneaux concentriques ; rechargé toutes les 1,5 s par /serveur?partiel=2. #}
+{% if not srv %}
+<p class="vide-etat">Serveur non relié (accès à l’API Proxmox non configuré).</p>
+{% elif srv.erreur %}
+<p class="vide-etat" data-k="erreur">{{ icone("attention") }} {{ srv.erreur }}.</p>
+{% else %}
+{% set en_marche = srv.machines|selectattr("statut", "equalto", "running")|list|length %}
+{% set racine = srv.stockages[0] if srv.stockages else none %}
+{% set anneaux = [
+  ("cpu", srv.cpu, "Processeur", "%.0f %%"|format(srv.cpu), (srv.coeurs ~ " cœurs") if srv.coeurs else "", 101, 52),
+  ("mem", srv.memoire or 0, "Mémoire", ("%.0f %%"|format(srv.memoire)) if srv.memoire is not none else "—", (srv.mem_utilise|octets) ~ " / " ~ (srv.mem_total|octets), seuils[0], 40),
+  ("disque", racine.pct if racine else 0, "Disque", ("%.0f %%"|format(racine.pct)) if racine else "—", (srv.racine_utilise|octets) ~ " / " ~ (srv.racine_total|octets), seuils[1], 28),
+] %}
+<div class="srv">
+<div class="anneaux-bloc">
+  <svg class="anneaux" viewBox="0 0 120 120" role="img" aria-label="Processeur {{ '%.0f'|format(srv.cpu) }} %, mémoire {{ '%.0f'|format(srv.memoire or 0) }} %, disque {{ '%.0f'|format(racine.pct if racine else 0) }} %">
+    {% for cle, pct, nom, val, sous, danger, r in anneaux %}
+    {% set p = [[pct, 0]|max, 100]|min %}
+    <g class="anneau anneau-{{ cle }}{{ ' danger' if p >= danger }}" data-k="anneau-{{ cle }}">
+      <circle class="anneau-fond" cx="60" cy="60" r="{{ r }}"/>
+      <circle class="jauge-arc anneau-arc" cx="60" cy="60" r="{{ r }}" pathLength="100" style="stroke-dashoffset: {{ 100 - p }}"/>
+    </g>
+    {% endfor %}
+  </svg>
+  <ul class="anneaux-legende">
+    {% for cle, pct, nom, val, sous, danger, r in anneaux %}
+    <li class="anneau-{{ cle }}{{ ' danger' if pct >= danger }}" data-k="legende-{{ cle }}"><i aria-hidden="true"></i>
+      <span><span class="legende-nom">{{ nom }}</span><strong data-v>{{ val }}</strong><small data-v>{{ sous }}</small></span></li>
+    {% endfor %}
+  </ul>
+</div>
+<div class="srv-infos">
+  <div class="info-srv" data-k="temp"><span class="pastille-ico {{ 'p-rouge' if srv.temperature and srv.temperature >= seuils[2] else 'p-orange' }}">{{ icone("thermo") }}</span><div><strong data-v>{{ "%.0f °C"|format(srv.temperature) if srv.temperature is not none else "—" }}</strong><span>Processeur</span></div></div>
+  <div class="info-srv" data-k="machines"><span class="pastille-ico p-violet">{{ icone("conteneur") }}</span><div><strong data-v>{{ en_marche }} / {{ srv.machines|length }}</strong><span>Machines en marche</span></div></div>
+  {% for g in srv.gpus or [] %}
+  <div class="info-srv" data-k="gpu-{{ g.ou }}"><span class="pastille-ico {{ 'p-rouge' if g.temp and g.temp >= 90 else 'p-vert' }}">{{ icone("eclair") }}</span><div><strong data-v>{{ g.temp }} °C · {{ g.charge }} %</strong><span>{{ "Carte graphique" if g.ou == "hote" else "Carte VM de jeux" }}</span></div></div>
+  {% endfor %}
+  <div class="info-srv" data-k="uptime"><span class="pastille-ico p-cyan">{{ icone("horloge") }}</span><div><strong data-v>{{ srv.uptime|duree }}</strong><span>Allumé depuis</span></div></div>
+  <div class="info-srv" data-k="maj"><span class="pastille-ico p-vert">{{ icone("activite") }}</span><div><strong><span class="direct"><span class="pastille-direct" aria-hidden="true"></span>En direct</span></strong><span>Toutes les 1,5 s</span></div></div>
+</div>
+</div>
+{% endif %}

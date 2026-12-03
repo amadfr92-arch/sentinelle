@@ -1,0 +1,63 @@
+{# Graphiques dessinés en SVG, sans bibliothèque : barres en « pixels », cadran à traits, courbe en dégradé,
+   camembert en pétales, barres empilées. Toutes les valeurs viennent des données réelles passées par la page. #}
+
+{# Barres en pixels : une colonne par valeur, des carrés arrondis empilés ; la dernière colonne est mise en avant. #}
+{% macro pixels(valeurs, lignes=7, etiquette="") -%}
+{%- set n = valeurs|length -%}
+{%- set haut = (valeurs|max) if valeurs and (valeurs|max) > 0 else 1 -%}
+<svg class="pixels" viewBox="0 0 {{ n * 10 }} {{ lignes * 10 }}" preserveAspectRatio="xMidYMax meet" role="img" aria-label="{{ etiquette }}">
+  {%- for v in valeurs %}{% set col = loop.index0 %}{% set pleins = ((v / haut) * lignes)|round(0, 'ceil')|int if v > 0 else 0 %}
+  {%- for r in range(lignes) %}{% set allume = (lignes - r) <= pleins %}
+  <rect x="{{ col * 10 + 1 }}" y="{{ r * 10 + 1 }}" width="8" height="8" rx="2.2" class="{{ 'p-on' if allume else 'p-off' }}{{ ' p-dernier' if loop.last and allume and col == n - 1 }}"/>
+  {%- endfor %}{% endfor %}
+</svg>
+{%- endmacro %}
+
+{# Cadran à traits (demi-cercle) : pct de 0 à 100, texte au centre. #}
+{% macro cadran(pct, texte, sous="") -%}
+{%- set p = [[pct or 0, 0]|max, 100]|min -%}
+<svg class="cadran" viewBox="0 0 200 116" role="img" aria-label="{{ sous }} {{ texte }}">
+  {%- for i in range(41) %}{% set a = 3.14159 * (1 - i / 40) %}
+  <line x1="{{ (100 + 66 * cos(a))|round(2) }}" y1="{{ (104 - 66 * sin(a))|round(2) }}" x2="{{ (100 + (88 if i % 5 == 0 else 82) * cos(a))|round(2) }}" y2="{{ (104 - (88 if i % 5 == 0 else 82) * sin(a))|round(2) }}" class="{{ 'c-on' if i / 40 * 100 <= p else 'c-off' }}"/>
+  {%- endfor %}
+  <text x="100" y="80" class="cadran-sous">{{ sous }}</text>
+  <text x="100" y="104" class="cadran-texte">{{ texte }}</text>
+</svg>
+{%- endmacro %}
+
+{# Courbe en dégradé (aujourd'hui) + pointillés (hier), sur 24 points horaires. #}
+{% macro courbe_aire(valeurs, comparaison=none, etiquette="", unite="") -%}
+{%- set L, H, g, b = 600, 200, 6, 18 -%}
+{%- set haut = ([valeurs|max, (comparaison|max) if comparaison else 0, 1]|max) * 1.15 -%}
+{%- set n = valeurs|length -%}
+{%- macro chemin(vs) -%}
+{%- for v in vs %}{% set x = g + (L - 2 * g) * loop.index0 / (n - 1) %}{% set y = H - b - (H - b - 10) * v / haut %}{{ "M" if loop.first else " L" }}{{ x|round(1) }},{{ y|round(1) }}{% endfor -%}
+{%- endmacro -%}
+{%- set dernier_x = g + (L - 2 * g) %}{% set dernier_y = H - b - (H - b - 10) * valeurs[-1] / haut -%}
+<div class="courbe-aire" data-points="{{ valeurs|tojson|forceescape }}">
+  <svg viewBox="0 0 {{ L }} {{ H }}" preserveAspectRatio="none" role="img" aria-label="{{ etiquette }}">
+    <defs><linearGradient id="aire-degrade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="aire-haut"/><stop offset="1" class="aire-bas"/></linearGradient></defs>
+    {% for i in range(4) %}<line class="aire-grille" x1="0" x2="{{ L }}" y1="{{ (10 + (H - b - 10) * i / 3)|round(1) }}" y2="{{ (10 + (H - b - 10) * i / 3)|round(1) }}"/>{% endfor %}
+    {% if comparaison %}<path class="aire-hier" d="{{ chemin(comparaison) }}"/>{% endif %}
+    <path class="aire-fond" d="{{ chemin(valeurs) }} L{{ dernier_x|round(1) }},{{ H - b }} L{{ g }},{{ H - b }} Z" fill="url(#aire-degrade)"/>
+    <path class="aire-ligne" d="{{ chemin(valeurs) }}"/>
+    <line class="aire-repere" x1="{{ dernier_x|round(1) }}" x2="{{ dernier_x|round(1) }}" y1="{{ dernier_y|round(1) }}" y2="{{ H - b }}"/>
+  </svg>
+  <span class="aire-point" style="left: calc({{ (dernier_x / L * 100)|round(2) }}% - 7px); top: calc({{ (dernier_y / H * 100)|round(2) }}% - 7px)"></span>
+  <span class="aire-bulle" style="left: {{ (dernier_x / L * 100)|round(2) }}%; top: {{ (dernier_y / H * 100)|round(2) }}%"><i></i><b>Maintenant</b> · {{ valeurs[-1]|round|int }}{{ unite }}</span>
+</div>
+{%- endmacro %}
+
+{# Camembert en pétales : segments épais à bouts arrondis, total au centre. items = [(libellé, valeur, classe)] #}
+{% macro petales(items, centre, sous) -%}
+{%- set total = (items|map(attribute=1)|sum) or 1 -%}
+{%- set ns = namespace(debut=0) -%}
+<svg class="petales" viewBox="0 0 120 120" role="img" aria-label="{% for l, v, c in items %}{{ l }} {{ v }}{{ ', ' if not loop.last }}{% endfor %}">
+  {%- for l, v, c in items %}{% set part = v / total * 100 %}
+  <circle class="petale {{ c }}" cx="60" cy="60" r="38" pathLength="100" stroke-dasharray="{{ [part - 11, 0.1]|max }} {{ 100 - [part - 11, 0.1]|max }}" stroke-dashoffset="{{ -(ns.debut + 5.5) }}"/>
+  {%- set ns.debut = ns.debut + part %}{% endfor %}
+  <circle cx="60" cy="60" r="20" class="petales-centre"/>
+  <text x="60" y="61" class="petales-nombre">{{ centre }}</text>
+  <text x="60" y="72" class="petales-sous">{{ sous }}</text>
+</svg>
+{%- endmacro %}

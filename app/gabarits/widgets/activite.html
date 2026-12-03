@@ -1,0 +1,10 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+<div class="widget-tete"><span class="pastille-ico p-cyan">{{ icone("activite") }}</span><h2>Activité récente <small>{{ resume.requetes }} requêtes sur 24 h</small></h2><a class="lien-tete" href="/journal">Journal {{ icone("suivant") }}</a></div>
+{% if not recentes %}<p class="vide-etat">Aucune visite reçue.</p>{% else %}
+<div class="defile cartes-mobile apercu-court"><table class="cartes">
+  <thead><tr><th>Heure</th><th>IP</th><th>Pays</th><th>Page</th><th class="nb">Code</th></tr></thead>
+  <tbody>{% for l in recentes %}<tr {% if l.ip in bloquees %}class="bloquee"{% endif %}>
+    <td data-label="Heure" class="mono doux">{{ l.t|dh }}</td><td data-label="IP" class="ip"><a href="/ip/{{ l.ip }}">{{ l.ip }}</a></td>
+    <td data-label="Pays">{{ l.pays|drapeau }} {{ l.pays or "—" }}</td><td data-label="Page" class="uri"><strong>{{ l.methode }}</strong> {{ l.uri }}</td>
+    <td data-label="Code" class="nb">{{ code_http(l.statut) }}</td></tr>{% endfor %}</tbody>
+</table></div>{% endif %}

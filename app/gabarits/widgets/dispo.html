@@ -1,0 +1,5 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+{% from "_graphiques.html" import pixels, cadran, courbe_aire, petales %}
+<div class="widget-tete"><p class="libelle">Disponibilité globale</p></div>
+<div class="cadran-zone">{{ cadran(resume.dispo_globale, (resume.dispo_globale|pct(2)) if resume.dispo_globale is not none else "—", "sur 24 h") }}</div>
+<p class="note" style="text-align:center;margin:0"><span class="point" aria-hidden="true"></span> {{ resume.en_ligne }}/{{ sites|length }} sites en ligne</p>

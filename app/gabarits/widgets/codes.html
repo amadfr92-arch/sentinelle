@@ -1,0 +1,12 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+{% from "_graphiques.html" import pixels, cadran, courbe_aire, petales %}
+<div class="widget-tete"><h2>Réponses par site</h2><span class="maj-vert"><span class="point" aria-hidden="true"></span> 24 h</span></div>
+<ul class="barres-empilees">
+{% for s in sites %}{% set ok = [s.n - s.e4 - s.e5 - s.refus, 0]|max %}{% set tot = [s.n, 1]|max %}
+  <li><span class="be-nom">{{ s.nom.split(" ")[0] }}</span>
+    <span class="be-barre" role="img" aria-label="{{ s.nom }} : {{ ok }} réussies, {{ s.e4 }} erreurs, {{ s.refus }} refusées">
+      <i class="be-ok" style="flex: {{ ok }}"></i><i class="be-err" style="flex: {{ s.e4 }}"></i><i class="be-refus" style="flex: {{ s.refus }}"></i><i class="be-vide" style="flex: {{ 0 if s.n else 1 }}"></i></span>
+    <b>{{ s.n }}</b></li>
+{% endfor %}
+</ul>
+<p class="legende-be"><span><i class="be-ok"></i>réussies</span><span><i class="be-err"></i>erreurs</span><span><i class="be-refus"></i>refusées</span></p>

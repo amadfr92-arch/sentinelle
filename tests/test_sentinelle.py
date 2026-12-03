@@ -1,0 +1,552 @@
+import json
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import db, detection, journaux, listes, securite
+from app.config import reglages
+from app.main import app
+
+R = reglages()
+
+
+def creer_site(cle="rayane", ip="192.168.1.20", connexion="/atelier-rf"):
+    jeton, empreinte = securite.nouveau_jeton()
+    with db.connexion() as c:
+        c.execute("INSERT INTO sites (cle, nom, ip_source, chemin_connexion, jeton_hash, cree_le) VALUES (?,?,?,?,?,?)",
+                  (cle, cle.title(), ip, connexion, empreinte, int(time.time())))
+        sid = c.execute("SELECT id FROM sites WHERE cle = ?", (cle,)).fetchone()[0]
+    return sid, jeton
+
+
+def ligne(tag, **champs):
+    base = {"t": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()), "ip": "203.0.113.7", "m": "GET", "u": "/", "s": 200, "b": 10, "r": "", "ua": "test", "h": "x", "rt": 0.01, "pays": "FR"}
+    base.update(champs)
+    return f"<190>Nov 30 12:00:00 {tag}: {json.dumps(base)}".encode()
+
+
+# ---------- Lecture des journaux ----------
+
+def test_analyse_ligne_nginx():
+    tag, ch = journaux.analyser(ligne("rayane", u="/moto?x=1", s=404))
+    assert tag == "rayane" and ch["u"] == "/moto?x=1" and ch["s"] == 404
+
+
+@pytest.mark.parametrize("brut", [b"", b"bonjour", b"<190>Nov 30 12:00:00 rayane: pas du json", b'<190>rayane: {"sans":"ip"}'])
+def test_lignes_invalides_ignorees(brut):
+    assert journaux.analyser(brut) is None
+
+
+def test_reception_controle_la_source(vide):
+    sid, _ = creer_site()
+    r = journaux.Recepteur()
+    r.datagram_received(ligne("rayane"), ("192.168.1.20", 1))       # bonne source
+    r.datagram_received(ligne("rayane"), ("192.168.1.99", 1))       # source inattendue : refusée
+    r.datagram_received(ligne("inconnu"), ("192.168.1.20", 1))      # site inconnu : ignoré
+    assert r.vider() == 1
+    with db.connexion() as c:
+        assert c.execute("SELECT COUNT(*) FROM requetes").fetchone()[0] == 1
+        assert c.execute("SELECT dernier_journal FROM sites WHERE id = ?", (sid,)).fetchone()[0] is not None
+
+
+# ---------- Liste noire ----------
+
+@pytest.mark.parametrize("cible", ["192.168.1.12", "192.168.0.0/16", "100.77.68.101", "127.0.0.1", "10.0.0.5", "0.0.0.0/0", "::1"])
+def test_reseaux_proteges_jamais_bloques(vide, cible):
+    with pytest.raises(listes.Refus):
+        listes.bloquer(cible, R)
+
+
+def test_bloquer_et_fichier_nginx(vide):
+    sid, _ = creer_site()
+    autre, _ = creer_site("portfolio", "192.168.1.8")
+    listes.bloquer("203.0.113.7", R)
+    listes.bloquer("198.51.100.0/24", R, site_id=sid, duree_s=3600)
+    listes.bloquer("203.0.113.7", R)  # doublon : prolongé, pas dupliqué
+    assert len(listes.actives()) == 2
+    f = listes.pour_nginx(sid)
+    assert "deny 203.0.113.7;" in f and "deny 198.51.100.0/24;" in f
+    assert "198.51.100.0/24" not in listes.pour_nginx(autre)  # blocage propre à un site
+    assert listes.bloquee("198.51.100.42")
+
+
+def test_adresse_invalide_refusee(vide):
+    with pytest.raises(listes.Refus):
+        listes.bloquer("pas une ip; allow all", R)
+
+
+def test_blocage_expire(vide):
+    sid, _ = creer_site()
+    i = listes.bloquer("203.0.113.9", R, duree_s=60)
+    with db.connexion() as c:
+        c.execute("UPDATE liste_noire SET expire_le = ? WHERE id = ?", (int(time.time()) - 5, i))
+    assert "203.0.113.9" not in listes.pour_nginx(sid)
+
+
+# ---------- Détection ----------
+
+def inserer(sid, ip, n, **kw):
+    t = int(time.time())
+    with db.connexion() as c:
+        c.executemany("INSERT INTO requetes (site_id, t, ip, methode, uri, statut) VALUES (?,?,?,?,?,?)",
+                      [(sid, t, ip, kw.get("m", "GET"), kw.get("u", "/"), kw.get("s", 200))] * n)
+
+
+def test_detection_scan_et_erreurs(vide):
+    sid, _ = creer_site()
+    inserer(sid, "203.0.113.7", 1, u="/wp-login.php", s=404)
+    inserer(sid, "198.51.100.3", 25, u="/inexistant", s=404)
+    inserer(sid, "192.168.1.30", 50, u="/.env", s=404)   # réseau local : jamais d'alerte
+    types = {(t, ip) for t, _, ip in detection.analyser(R)}
+    assert ("scan", "203.0.113.7") in types and ("erreurs", "198.51.100.3") in types
+    assert not any(ip == "192.168.1.30" for _, ip in types)
+    assert detection.analyser(R) == []  # pas de doublon tant que l'alerte est ouverte
+
+
+def test_detection_connexion(vide):
+    sid, _ = creer_site()
+    inserer(sid, "203.0.113.20", 6, m="POST", u="/atelier-rf")
+    assert ("connexion", sid, "203.0.113.20") in detection.analyser(R)
+
+
+def test_blocage_automatique(vide):
+    sid, _ = creer_site()
+    db.ecrire_reglage("auto.scan", "1")
+    inserer(sid, "203.0.113.66", 1, u="/.git/config", s=404)
+    detection.analyser(R)
+    assert listes.bloquee("203.0.113.66")
+
+
+# ---------- API des agents ----------
+
+def test_api_agent(vide):
+    sid, jeton = creer_site()
+    listes.bloquer("203.0.113.7", R)
+    with TestClient(app, client=("203.0.113.200", 1)) as c:   # l'agent peut venir d'ailleurs : seul le jeton compte
+        assert c.get("/api/agent/liste-noire").status_code == 401
+        assert c.get("/api/agent/liste-noire", headers={"Authorization": "Bearer rayane:faux"}).status_code == 403
+        r = c.get("/api/agent/liste-noire", headers={"Authorization": f"Bearer rayane:{jeton}"})
+        assert r.status_code == 200 and "deny 203.0.113.7;" in r.text
+
+
+# ---------- Interface ----------
+
+def test_interface_reservee_au_reseau_local(vide):
+    with TestClient(app, client=("203.0.113.5", 1)) as c:
+        assert c.get("/").status_code == 403
+        assert c.get("/connexion").status_code == 403
+
+
+def test_connexion_obligatoire(client):
+    r = client.get("/journal", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/connexion")
+    assert client.post("/connexion", data={"mot_de_passe": "faux"}).status_code == 401
+
+
+def test_pages(connecte):
+    creer_site()
+    for chemin in ("/", "/journal", "/alertes", "/liste-noire", "/sites", "/ip/203.0.113.7", "/journal?statut=4&periode=7j"):
+        r = connecte.get(chemin)
+        assert r.status_code == 200, chemin
+
+
+def test_bloquer_depuis_l_interface(connecte):
+    creer_site()
+    r = connecte.post("/bloquer", data={"cible": "203.0.113.77", "duree": "7j", "site_id": "", "note": "test"}, follow_redirects=False)
+    assert r.status_code == 303 and listes.bloquee("203.0.113.77")
+    r = connecte.post("/bloquer", data={"cible": "192.168.1.12", "duree": "7j"})
+    assert "réseau protégé" in r.text
+
+
+def test_ajout_site_affiche_le_jeton_une_fois(connecte):
+    r = connecte.post("/sites", data={"nom": "Portfolio", "cle": "portfolio", "ip_source": "192.168.1.8", "chemin_connexion": ""})
+    assert "SENTINELLE_JETON=" in r.text
+    assert "SENTINELLE_JETON=" not in connecte.get("/sites").text
+
+
+def test_les_connexions_reussies_ne_bloquent_pas(client):
+    for _ in range(10):
+        r = client.post("/connexion", data={"mot_de_passe": "mot-de-passe-de-test", "suite": "/"}, follow_redirects=False)
+        assert r.status_code == 303
+
+
+def test_trop_d_echecs_bloque(vide):
+    with TestClient(app, client=("192.168.1.77", 1)) as c:
+        for _ in range(6):
+            c.post("/connexion", data={"mot_de_passe": "faux"})
+        r = c.post("/connexion", data={"mot_de_passe": "mot-de-passe-de-test"})
+        assert "Trop d" in r.text
+
+
+# ---------- Disponibilité ----------
+
+from app import disponibilite  # noqa: E402
+
+
+def controles(sid, suite, pas=60):
+    """suite : liste de 1/0 du plus ancien au plus récent."""
+    t0 = int(time.time()) - pas * len(suite)
+    with db.connexion() as c:
+        c.executemany("INSERT INTO controles (site_id, t, ok, code, duree_ms, erreur) VALUES (?,?,?,?,?,?)",
+                      [(sid, t0 + i * pas, ok, 200 if ok else 502, 120 if ok else None, None if ok else "Code HTTP 502") for i, ok in enumerate(suite)])
+
+
+def test_panne_et_hoquet(vide):
+    sid, _ = creer_site()
+    controles(sid, [1, 1, 0, 1, 1, 0, 0, 0, 1, 1])   # un hoquet isolé, puis une panne de 3 contrôles
+    p = disponibilite.pannes(sid, 0)
+    assert len(p) == 1 and p[0]["nb"] == 3 and p[0]["fin"] is not None
+    pct, n = disponibilite.disponibilite(sid, 0)
+    assert n == 10 and round(pct) == 60
+    assert disponibilite.etat(sid)["statut"] == "ok"
+
+
+def test_panne_en_cours(vide):
+    sid, _ = creer_site()
+    controles(sid, [1, 1, 0, 0])
+    assert disponibilite.etat(sid)["statut"] == "panne"
+    assert disponibilite.pannes(sid, 0)[0]["fin"] is None
+    b = disponibilite.barres(sid, 24)
+    assert len(b) == 24 and b[-1]["etat"] in ("panne", "partiel")
+
+
+def test_controle_reel(vide):
+    import asyncio
+    import http.server
+    import threading
+
+    import httpx
+
+    class Gestion(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200 if self.path == "/" else 500)
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    serveur = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Gestion)
+    threading.Thread(target=serveur.serve_forever, daemon=True).start()
+    port = serveur.server_address[1]
+
+    async def essai(url):
+        async with httpx.AsyncClient(timeout=5) as c:
+            return await disponibilite.controler_un(c, url)
+
+    try:
+        assert asyncio.run(essai(f"http://127.0.0.1:{port}/"))[0] == 1
+        assert asyncio.run(essai(f"http://127.0.0.1:{port}/erreur"))[:2] == (0, 500)
+    finally:
+        serveur.shutdown()
+    assert asyncio.run(essai(f"http://127.0.0.1:{port}/"))[0] == 0   # serveur arrêté : en panne
+
+
+def test_page_site(connecte):
+    sid, _ = creer_site()
+    controles(sid, [1] * 30 + [0, 0])
+    r = connecte.get(f"/site/{sid}")
+    assert r.status_code == 200 and "En panne" in r.text
+
+
+def test_controles_de_sentinelle_ignores(vide):
+    creer_site()
+    r = journaux.Recepteur()
+    r.datagram_received(ligne("rayane", ua="Sentinelle/1.0 (surveillance de disponibilite)"), ("192.168.1.20", 1))
+    r.datagram_received(ligne("rayane", ua="Mozilla/5.0"), ("192.168.1.20", 1))
+    assert r.vider() == 1
+
+
+def test_pays_bloquer_et_api(connecte):
+    client = connecte
+    from app import pays
+    import pytest as _p
+    with _p.raises(pays.Refus):
+        pays.bloquer("FR")
+    pays.bloquer("FR", confirme=True)
+    pays.bloquer("cn")
+    pays.bloquer("CN")  # doublon ignoré
+    assert [p["code"] for p in pays.liste()] == ["CN", "FR"]
+    texte = pays.pour_nginx(1)
+    assert "CN 1;" in texte and "FR 1;" in texte
+    import re
+    assert all(re.fullmatch(r"(#.*|[A-Z]{2} 1;)?", l) for l in texte.splitlines())
+    r = client.get("/liste-noire")
+    assert r.status_code == 200 and "Bloquer le pays" in r.text
+    for p in pays.liste():
+        pays.debloquer(p["id"])
+    assert pays.liste() == []
+
+
+def test_notifications_panne_retour_blocages(vide):
+    import time as _t
+    from app import notifications, listes
+    from app.config import reglages
+    r = reglages()
+    t = int(_t.time())
+    with db.connexion() as c:
+        c.execute("INSERT INTO sites (cle, nom, jeton_hash, cree_le, url_controle, ssl_expire) VALUES ('x','Site X','h',?, 'https://x.test/', ?)", (t, t + 5 * 86400))
+        sid = c.execute("SELECT id FROM sites WHERE cle='x'").fetchone()[0]
+        for dt, ok in ((-180, 1), (-120, 0), (-60, 0)):
+            c.execute("INSERT INTO controles (site_id, t, ok, erreur) VALUES (?,?,?,?)", (sid, t + dt, ok, None if ok else "Pas de réponse en 15 s"))
+    m = notifications.disponibilites(r, t)
+    assert any("EN PANNE" in x for x in m) and any("Certificat" in x for x in m)
+    assert notifications.disponibilites(r, t) == []  # pas de répétition
+    with db.connexion() as c:
+        c.execute("INSERT INTO controles (site_id, t, ok) VALUES (?,?,1)", (sid, t + 1))
+    m = notifications.disponibilites(r, t + 2)
+    assert len(m) == 1 and "de nouveau en ligne" in m[0]
+    notifications.blocages()  # point de départ
+    listes.bloquer("203.0.113.9", r, None, 86400, "Automatique : recherche de failles", source="automatique")
+    m = notifications.blocages()
+    assert len(m) == 1 and "203.0.113.9" in m[0][0] and "recherche de failles" in m[0][0]
+    assert notifications.blocages() == []
+    assert notifications.envoyer("x", r) is False  # pas de Telegram configuré en test
+
+
+def test_recidive_gradue(vide):
+    from app.config import reglages
+    r = reglages()
+    durees = []
+    for _ in range(3):
+        entree, duree = listes.bloquer_automatiquement("198.51.100.7", r, "recherche de failles")
+        durees.append(duree)
+        listes.debloquer(entree)
+    assert durees == [86400, 7 * 86400, None]
+
+
+def test_reputation_et_nginx(vide, monkeypatch):
+    from app import reputation
+    from app.config import reglages
+    import httpx as _h
+    texte = {"spamhaus": "\n".join('{"cidr":"%d.%d.0.0/16"}' % (11 + i // 200, i % 200) for i in range(150)) + '\n{"cidr":"192.168.0.0/16"}\n{"type":"metadata"}',
+             "abusech": "# commentaire\n" + "\n".join(f"203.0.113.{i}" for i in range(1, 15))}
+    class Rep:
+        def __init__(self, t): self.text = t
+        def raise_for_status(self): pass
+    monkeypatch.setattr(_h, "get", lambda url, **k: Rep(texte["spamhaus" if "spamhaus" in url else "abusech"]))
+    bilan = reputation.mettre_a_jour(reglages())
+    assert bilan == {"spamhaus": 150, "abusech": 14}  # 192.168.0.0/16 protégé, écarté
+    with db.connexion() as c:
+        c.execute("INSERT INTO sites (cle, nom, jeton_hash, cree_le) VALUES ('s','S','h',0)")
+    conf = listes.pour_nginx(1)
+    assert "deny 11.0.0.0/16;" in conf and "deny 203.0.113.5;" in conf and "192.168" not in conf
+    db.ecrire_reglage("reputation.actif", "0")
+    assert "11.0.0.0/16" not in listes.pour_nginx(1)
+
+
+def test_faux_googlebot_non_reconnu(monkeypatch):
+    from app import robots
+    import socket
+    monkeypatch.setattr(socket, "gethostbyaddr", lambda ip: ("crawl-66-249-66-1.googlebot.com", [], [ip]))
+    monkeypatch.setattr(socket, "gethostbyname_ex", lambda h: (h, [], ["66.249.66.1"]))
+    assert robots.verifier("66.249.66.1", "Mozilla/5.0 (compatible; Googlebot/2.1)") == "google"
+    monkeypatch.setattr(socket, "gethostbyaddr", lambda ip: ("vps.exemple.ru", [], [ip]))
+    assert robots.verifier("203.0.113.66", "Mozilla/5.0 (compatible; Googlebot/2.1)") is None
+    assert robots.verifier("203.0.113.67", "curl/8") is None
+
+
+def test_serveur_alertes(vide):
+    from app import serveur
+    d = {"memoire": 50.0, "temperature": 40.0, "stockages": [{"nom": "local-lvm", "pct": 20.0}],
+         "machines": [{"id": 103, "nom": "komentrip", "type": "conteneur", "statut": "running"}]}
+    assert serveur.alertes(d) == []
+    d["stockages"][0]["pct"] = 95.0
+    d["machines"][0]["statut"] = "stopped"
+    m = serveur.alertes(d)
+    assert any("presque plein" in x for x in m) and any("s’est arrêté" in x for x in m)
+    assert serveur.alertes(d) == []
+    d["stockages"][0]["pct"] = 50.0
+    assert any("place libérée" in x for x in serveur.alertes(d))
+    assert serveur._temperature({"coretemp-isa-0000": {"Core 0": {"temp2_input": 61.0}}, "nouveau": {"temp1": {"temp1_input": 90.0}}}) == 61.0
+
+
+def test_resume_et_boutons(connecte):
+    from app import notifications
+    from app.config import reglages
+    r = reglages()
+    texte = notifications.resume(r)
+    assert texte.startswith("☀️ Résumé Sentinelle")
+    notifications.blocages()
+    listes.bloquer_automatiquement("198.51.100.8", r, "recherche de failles")
+    (msg, boutons), = notifications.blocages()
+    assert boutons[0][0] == "Débloquer 198.51.100.8" and boutons[0][1].startswith("debloquer:")
+    assert connecte.get("/serveur").status_code == 200
+    assert "Listes de réputation" in connecte.get("/liste-noire").text
+
+
+def test_serveur_partiel(connecte):
+    r = connecte.get("/serveur?partiel=1")
+    assert r.status_code == 200 and "<html" not in r.text
+
+
+def test_totp_rfc6238():
+    from app import totp
+    import base64
+    secret = base64.b32encode(b"12345678901234567890").decode()
+    assert totp.code(secret, 59 // 30) == "287082"          # vecteur de test RFC 6238 (8 chiffres : 94287082)
+    assert totp.code(secret, 1111111109 // 30) == "081804"
+
+
+def test_double_authentification(client):
+    from app import totp
+    import re
+    r = client.post("/connexion", data={"mot_de_passe": "mot-de-passe-de-test", "suite": "/"}, follow_redirects=False)
+    assert r.status_code == 303  # pas encore activée : mot de passe seul
+    client.post("/securite/preparer")
+    page = client.get("/securite").text
+    assert "<svg" in page and "otpauth://totp/Sentinelle" in page
+    secret = db.reglage("2fa.attente")
+    pas = int(time.time() // 30)
+    assert client.post("/securite/activer", data={"code": "000000" if totp.code(secret, pas) != "000000" else "111111"}).status_code == 200
+    assert not totp.actif()
+    r = client.post("/securite/activer", data={"code": totp.code(secret, pas)})
+    codes = re.findall(r"<code>(\d{5}-\d{5})</code>", r.text)
+    assert totp.actif() and len(codes) == 8
+    client.post("/deconnexion")
+    # Mot de passe seul : il faut maintenant le code.
+    r = client.post("/connexion", data={"mot_de_passe": "mot-de-passe-de-test", "suite": "/sites"}, follow_redirects=False)
+    assert r.status_code == 200 and "/connexion/code" in r.text
+    assert client.get("/", follow_redirects=False).status_code == 303   # pas encore connecté
+    r = client.post("/connexion/code", data={"code": totp.code(secret, pas), "suite": "/sites"}, follow_redirects=False)
+    assert r.status_code == 401  # code déjà utilisé à l'activation : refusé
+    r = client.post("/connexion/code", data={"code": codes[0].replace("-", ""), "suite": "/sites"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/sites"
+    assert totp.codes_secours_restants() == 7
+    client.post("/deconnexion")
+    client.post("/connexion", data={"mot_de_passe": "mot-de-passe-de-test", "suite": "/"})
+    assert client.post("/connexion/code", data={"code": codes[0], "suite": "/"}, follow_redirects=False).status_code == 401  # secours à usage unique
+    # Sans passer par le mot de passe, l'étape code est refusée.
+    client.cookies.clear()
+    assert client.post("/connexion/code", data={"code": codes[1]}, follow_redirects=False).headers["location"] == "/connexion"
+    totp.desactiver()
+    from app import securite
+    securite._essais.clear()
+
+
+def test_manifeste(client):
+    r = client.get("/manifest.webmanifest")
+    assert r.status_code == 200 and r.json()["display"] == "standalone"
+    assert client.get("/static/appli/icone-180.png").status_code == 200
+
+
+def test_alertes_connexion(vide):
+    from app import connexions
+    assert connexions.analyser("sshd[1]: Accepted publickey for root from 192.168.1.12 port 5 ssh2: ED25519") == ("ssh", True, "root", "192.168.1.12", "par publickey")
+    assert connexions.analyser("sshd[2]: Failed password for invalid user admin from 203.0.113.5 port 4 ssh2")[:4] == ("ssh", False, "admin", "203.0.113.5")
+    assert connexions.analyser('::ffff:192.168.1.50 - - [01/12/2026:09:23:40 +0100] "POST /api2/extjs/access/ticket HTTP/1.1" 200 790')[:4] == ("proxmox", True, "interface web", "192.168.1.50")
+    assert connexions.analyser('::ffff:192.168.1.50 - - [01/12/2026:09:23:40 +0100] "POST /api2/extjs/access/ticket HTTP/1.1" 401 0') is None
+    assert connexions.analyser("pvedaemon[4]: authentication failure; rhost=::ffff:203.0.113.9 user=root@pam msg=x")[:4] == ("proxmox", False, "root@pam", "203.0.113.9")
+    assert connexions.analyser("cron[5]: session opened") is None
+    connexions.enregistrer("proxmox", "ssh", True, "root", "192.168.1.12", "par publickey")
+    connexions.enregistrer("proxmox", "ssh", True, "root", "192.168.1.12", "par publickey")  # même heure : pas de 2e alerte
+    (texte, boutons), = connexions.a_envoyer()
+    assert "Première fois" in texte and boutons[0][1].startswith("connu:")
+    assert "root depuis 192.168.1.12" in connexions.marquer_connu(int(boutons[0][1].split(":")[1]))
+    connexions.enregistrer("proxmox", "ssh", True, "root", "192.168.1.12")
+    assert connexions.a_envoyer() == []  # adresse connue : silence
+    for _ in range(5):
+        connexions.enregistrer("portfolio", "ssh", False, "admin", "203.0.113.7")
+    (texte, boutons), = connexions.a_envoyer()
+    assert "5 échecs" in texte and boutons == []
+    connexions.enregistrer("portfolio", "ssh", False, "admin", "203.0.113.7")
+    assert connexions.a_envoyer() == []  # au plus une alerte par heure et par adresse
+    r = connexions.Recepteur({"192.168.1.14"})
+    r.datagram_received(b"proxmox|sshd[9]: Accepted password for roger from 192.168.1.50 port 1 ssh2", ("192.168.1.14", 1))
+    r.datagram_received(b"proxmox|sshd[9]: Accepted password for pirate from 192.168.1.66 port 1 ssh2", ("192.168.1.99", 1))
+    assert r.vider() == 1 and len(connexions.a_envoyer()) == 1
+
+
+def test_connexion_sentinelle_signalee(client):
+    from app import connexions
+    client.post("/connexion", data={"mot_de_passe": "faux", "suite": "/"})
+    client.post("/connexion", data={"mot_de_passe": "mot-de-passe-de-test", "suite": "/"})
+    lignes = connexions.recentes()
+    assert [l["ok"] for l in lignes][:2] == [1, 0] and lignes[0]["machine"] == "sentinelle"
+    assert any("Sentinelle" in t for t, _ in connexions.a_envoyer())
+    from app import securite
+    securite._essais.clear()
+
+
+def test_integrite(vide):
+    from app import connexions
+    r = connexions.Recepteur({"192.168.1.8"})
+    r.datagram_received("portfolio|INTEGRITE 1 1 0 :: ~ /var/www/portfolio/index.html;+ /root/.ssh/authorized_keys".encode(), ("192.168.1.8", 1))
+    assert r.vider() == 1
+    (texte, boutons), = connexions.a_envoyer()
+    assert "portfolio" in texte and "modifié : /var/www/portfolio/index.html" in texte and "ajouté : /root/.ssh/authorized_keys" in texte
+    assert boutons[0][1].startswith("fichiers:")
+    assert connexions.confirmer_integrite(int(boutons[0][1].split(":")[1])) == "portfolio"
+    assert connexions.enregistrer_integrite("x", "INTEGRITE pas bon") is False
+
+
+def test_audit_comparaison():
+    from app import audit
+    a = {"t": 1, "problemes": {"x|entete|csp": "Site X : en-tête CSP absent"}, "ports": {"port|1.2.3.4|22": "X : port 22 ouvert"}}
+    assert "Premier audit" in audit.comparer(None, a)[0]
+    assert audit.comparer(a, a) == []  # rien n'a changé : silence
+    b = {"t": 2, "problemes": {"x|fichier|/.env": "Site X : fichier sensible accessible /.env"}, "ports": {"port|1.2.3.4|3306": "X : port 3306 ouvert"}}
+    m = audit.comparer(a, b)[0]
+    assert "/.env" in m and "3306" in m and "Réglés" in m and "port 22" in m
+
+
+def test_rapport_semaine(connecte):
+    from app import notifications
+    from app.config import reglages
+    texte = notifications.rapport_semaine(reglages())
+    assert texte.startswith("📊 Rapport de sécurité") and "Connexions" in texte and "Fichiers sensibles" in texte
+
+
+def test_redemarrage_hote(vide):
+    from app import serveur
+    d = {"memoire": 50.0, "temperature": 40.0, "stockages": [], "uptime": 900000,
+         "machines": [{"id": 109, "nom": "sentinelle", "type": "conteneur", "statut": "running"}]}
+    serveur.alertes(d)
+    d["uptime"] = 120
+    assert any("a redémarré" in m for m in serveur.alertes(d))
+    assert not any("a redémarré" in m for m in serveur.alertes(d))
+
+
+def test_mode_edition(connecte):
+    from app import interface
+    r = connecte.post("/interface/disposition", json={"format": "mobile", "widgets": [
+        {"id": "serveur", "taille": "xl"}, {"id": "horloge", "taille": "s"}, {"id": "inconnu", "taille": "s"}, {"id": "serveur", "taille": "s"},
+        {"id": "dispo", "taille": "xl"}]})
+    assert r.json()["widgets"] == [{"id": "serveur", "taille": "xl"}, {"id": "horloge", "taille": "s"}, {"id": "dispo", "taille": "s"}]
+    assert interface.disposition("bureau")[0]["id"] == "sites_resume"  # l'ordinateur garde sa propre disposition
+    assert connecte.post("/interface/disposition", json={"format": "pirate", "widgets": []}).status_code == 400
+    a = connecte.post("/interface/apparence", data={"fond": "ocean", "accent": "rose", "flou": "fort"}).json()["apparence"]
+    assert (a["fond"], a["couleur"], a["flou_px"]) == ("ocean", "#FF375F", 44)
+    assert 'data-fond="ocean"' in connecte.get("/").text
+    assert connecte.post("/interface/fond", files={"image": ("x.svg", b"<svg onload=alert(1)>", "image/svg+xml")}).status_code == 400
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 100
+    nom = connecte.post("/interface/fond", files={"image": ("f.png", png, "image/png")}).json()["image"]
+    assert connecte.get(f"/fond/{nom}").content == png and connecte.get("/fond/../../etc/passwd").status_code == 404
+    assert interface.apparence()["fond"] == "image"
+    connecte.post("/interface/reinitialiser")
+    assert interface.apparence()["fond"] == "aurore" and len(interface.disposition("mobile")) == len(interface.DEFAUT)
+
+
+def test_relais_gpu(vide):
+    from app import connexions, serveur
+    r = connexions.Recepteur({"192.168.1.14"})
+    r.datagram_received(b'proxmox|GPU {"ou":"hote","nom":"Quadro P4000","temp":91,"charge":100,"mem":6687,"mem_total":8192,"watts":102.4,"watts_max":105.0,"ventilo":63}', ("192.168.1.14", 1))
+    r.datagram_received(b'proxmox|GPU {"ou":"pirate","temp":1}', ("192.168.1.14", 1))
+    r.vider()
+    g, = serveur.gpus()
+    assert g["libelle"] == "Carte du serveur" and g["mem_pct"] == 81.6
+    d = {"memoire": 10.0, "temperature": 40.0, "stockages": [], "machines": [], "gpus": serveur.gpus()}
+    assert any("très chaude : 91 °C" in m for m in serveur.alertes(d))
+
+
+def test_sante_disques(vide):
+    from app import connexions, serveur
+    r = connexions.Recepteur({"192.168.1.14"})
+    r.datagram_received(b'proxmox|STOCKAGE [{"groupe":"pve","nom":"data","taille_go":347.9,"donnees":88.0,"meta":1.5}]', ("192.168.1.14", 1))
+    r.datagram_received(b'proxmox|DISQUES [{"disque":"/dev/sda","modele":"SSD","nvme":false,"sain":true,"temp":23,"heures":10,"usure":1,"defauts":3}]', ("192.168.1.14", 1))
+    r.vider()
+    d = {"memoire": 10.0, "temperature": 40.0, "stockages": [], "machines": [], "gpus": [],
+         "pools": serveur.materiel("STOCKAGE"), "disques_sante": serveur.materiel("DISQUES")}
+    m = serveur.alertes(d)
+    assert any("presque plein" in x for x in m) and any("3 secteur" in x for x in m)
+    assert serveur.alertes(d) == []

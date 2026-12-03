@@ -1,0 +1,96 @@
+{% from "_icones.html" import icone, jauge %}
+{# Partie mesurée de la page Serveur : rechargée toutes les 1,5 s par /serveur?partiel=1. #}
+{% if not d %}
+<div class="panneau"><p class="vide-etat">Pas encore de relevé : accès à l’API Proxmox non configuré.</p></div>
+{% elif d.erreur %}
+<div class="panneau" data-k="erreur"><p class="vide-etat">{{ icone("attention") }} {{ d.erreur }} ({{ d.t|quand }}). Nouvel essai dans 5 secondes.</p></div>
+{% else %}
+{% set en_marche = d.machines|selectattr("statut", "equalto", "running")|list %}
+<div class="bureau">
+  <section class="panneau w-12" aria-labelledby="t-ress">
+    <div class="widget-tete"><span class="pastille-ico p-violet">{{ icone("serveur") }}</span>
+      <h2 id="t-ress">{{ d.noeud or "Serveur" }} <small>{{ d.processeur or "" }}</small></h2>
+      <span class="direct" data-k="direct"><span class="pastille-direct" aria-hidden="true"></span><span data-v>En direct · {{ d.t|dh }}</span></span></div>
+    <div class="jauges quatre" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr))">
+      {{ jauge("cpu", d.cpu, "%.0f %%"|format(d.cpu), "Processeur", (d.coeurs ~ " cœurs") if d.coeurs else "", neutre=true, danger=101) }}
+      {{ jauge("mem", d.memoire, "%.0f %%"|format(d.memoire) if d.memoire is not none else "—", "Mémoire", (d.mem_utilise|octets) ~ " / " ~ (d.mem_total|octets), danger=seuils[0]) }}
+      {% set racine = d.stockages[0] if d.stockages else none %}
+      {{ jauge("disque", racine.pct if racine else none, ("%.0f %%"|format(racine.pct)) if racine else "—", "Disque système", (d.racine_utilise|octets) ~ " / " ~ (d.racine_total|octets), danger=seuils[1]) }}
+      {{ jauge("temp", d.temperature, ("%.0f °C"|format(d.temperature)) if d.temperature is not none else "—", "Température", "alerte à " ~ seuils[2] ~ " °C", attention=seuils[2] - 15, danger=seuils[2]) }}
+    </div>
+    <div class="ligne-info" style="justify-content:center;margin-top:16px" data-k="resume-srv">
+      <span class="badge ok">{{ icone("ok") }}En ligne</span>
+      <span data-v>{{ icone("horloge") }} allumé depuis {{ d.uptime|duree }}</span>
+      <span data-v>{{ icone("conteneur") }} {{ en_marche|length }} / {{ d.machines|length }} machines en marche</span>
+    </div>
+  </section>
+
+  {% if d.gpus %}
+  <section class="panneau w-12" aria-labelledby="t-gpu">
+    <div class="widget-tete"><span class="pastille-ico p-vert">{{ icone("eclair") }}</span><h2 id="t-gpu">Cartes graphiques <small>alerte Telegram à 90 °C · ralentissement à 93 °C</small></h2></div>
+    <div class="gpus">
+    {% for g in d.gpus %}
+      <div class="gpu" data-k="gpu-bloc-{{ g.ou }}">
+        <p class="gpu-titre"><strong>{{ g.libelle }}</strong> <span class="doux">{{ g.nom }}</span></p>
+        <div class="jauges">
+          {{ jauge("gpu-t-" ~ g.ou, g.temp, (g.temp ~ " °C") if g.temp is not none else "—", "Température", "ventilateur " ~ (g.ventilo if g.ventilo is not none else "—") ~ " %", attention=83, danger=90) }}
+          {{ jauge("gpu-c-" ~ g.ou, g.charge, (g.charge ~ " %") if g.charge is not none else "—", "Charge", (g.watts ~ " W") if g.watts is not none else "", neutre=true, danger=101) }}
+          {{ jauge("gpu-m-" ~ g.ou, g.mem_pct, (g.mem_pct|round|int ~ " %") if g.mem_pct is not none else "—", "Mémoire vidéo", ((g.mem / 1024)|round(1) ~ " / " ~ (g.mem_total / 1024)|round(0)|int ~ " Go") if g.mem is not none else "", attention=85, danger=97) }}
+        </div>
+      </div>
+    {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if d.pools or d.disques_sante %}
+  <section class="panneau w-12" aria-labelledby="t-sante" data-k="sante-disques">
+    <div class="widget-tete"><span class="pastille-ico p-cyan">{{ icone("disque") }}</span><h2 id="t-sante">Santé des disques <small>relevé toutes les 10 min · alerte Telegram si problème</small></h2></div>
+    {% if d.pools %}<div class="disques" style="margin-bottom:18px">
+      {% for p in d.pools %}{% set niv = "danger" if p.donnees >= 85 or p.meta >= 80 else ("attention" if p.donnees >= 70 or p.meta >= 60 else "") %}
+      <div class="ligne-disque"><span>Espace des VM « {{ p.groupe }} » <span class="doux">({{ p.taille_go|round|int }} Go)</span></span>
+        <div class="barre-pct" role="img" aria-label="{{ p.groupe }} : {{ p.donnees }} % rempli"><span class="{{ niv }}" style="width: {{ p.donnees }}%"></span></div>
+        <strong>{{ ("%.1f"|format(p.donnees))|replace(".", ",") }} %</strong></div>
+      <p class="note" style="margin:-8px 0 0">métadonnées {{ ("%.1f"|format(p.meta))|replace(".", ",") }} % · alerte à 85 % (métadonnées 80 %)</p>
+      {% endfor %}</div>{% endif %}
+    {% if d.disques_sante %}<div class="defile cartes-mobile"><table class="cartes">
+      <thead><tr><th>Disque</th><th>Modèle</th><th>Santé</th><th class="nb">Température</th><th class="nb">Usure</th><th class="nb">Défauts</th><th class="nb">Heures</th></tr></thead>
+      <tbody>{% for dq in d.disques_sante %}{% set pb = probleme_disque(dq) %}<tr>
+        <td data-label="Disque" class="mono">{{ dq.disque }}</td><td data-label="Modèle">{{ dq.modele }}</td>
+        <td data-label="Santé">{% if pb %}<span class="badge danger">{{ icone("attention") }}{{ pb }}</span>{% else %}<span class="badge ok">{{ icone("ok") }}bon</span>{% endif %}</td>
+        <td data-label="Température" class="nb">{{ (dq.temp ~ " °C") if dq.temp is not none else "—" }}</td>
+        <td data-label="Usure" class="nb">{{ (dq.usure ~ " %") if dq.usure is not none else "—" }}</td>
+        <td data-label="Défauts" class="nb">{{ dq.defauts }}</td>
+        <td data-label="Heures" class="nb">{{ dq.heures if dq.heures is not none else "—" }}</td></tr>{% endfor %}</tbody>
+    </table></div>{% endif %}
+  </section>
+  {% endif %}
+
+  <section class="panneau w-5" aria-labelledby="t-disques" style="align-self:start">
+    <div class="widget-tete"><span class="pastille-ico p-cyan">{{ icone("disque") }}</span><h2 id="t-disques">Stockages <small>alerte à {{ seuils[1]|int }} %</small></h2></div>
+    <div class="disques">
+      {% for s in d.stockages %}{% set niv = "danger" if s.pct >= seuils[1] else ("attention" if s.pct >= 75 else "") %}
+      <div class="ligne-disque" data-k="disque-{{ s.nom }}"><span>{{ s.nom }}</span>
+        <div class="barre-pct" role="img" aria-label="{{ s.nom }} : {{ s.pct }} % occupé"><span class="{{ niv }}" data-s style="width: {{ s.pct }}%"></span></div>
+        <strong class="{{ 'rouge' if niv == 'danger' else '' }}" data-v>{{ ("%.1f"|format(s.pct))|replace(".", ",") }} %</strong></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panneau w-7" aria-labelledby="t-machines">
+    <div class="widget-tete"><span class="pastille-ico p-violet">{{ icone("conteneur") }}</span><h2 id="t-machines">Machines virtuelles et conteneurs <small>{{ en_marche|length }} en marche</small></h2></div>
+    <div class="machines">
+      {% for m in d.machines %}{% set marche = m.statut == "running" %}
+      <div class="machine {{ '' if marche else 'arretee' }}" data-k="m{{ m.id }}-{{ m.statut }}">
+        <span class="pastille-ico {{ 'p-bleu' if m.type == 'VM' else 'p-violet' }}" title="{{ m.type }}">{{ icone("vm" if m.type == "VM" else "conteneur") }}</span>
+        <div><strong>{{ m.nom }}</strong>
+          <span class="meta">n° {{ m.id }} · {{ m.type }}</span>
+          <span>{% if marche %}<span class="badge ok">{{ icone("ok") }}Démarrée</span>{% else %}<span class="badge">{{ icone("panne") }}Arrêtée</span>{% endif %}</span>
+          {% if marche %}<span class="meta" data-v>CPU {{ (m.cpu ~ "")|replace(".", ",") }} %{% if m.memoire is not none %} · RAM {{ (m.memoire ~ "")|replace(".", ",") }} %{% endif %}</span>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endif %}

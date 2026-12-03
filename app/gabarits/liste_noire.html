@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone %}
+{% block titre %}Liste noire{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1>Liste noire</h1><p class="sous">Appliquée par l’agent de chaque site en moins d’une minute · le réseau local, le VPN et Tailscale ne peuvent pas être bloqués</p></div></div>
+
+<div class="compteurs">
+  <a class="panneau tuile" href="#ip"><div class="widget-tete"><span class="pastille-ico p-rouge">{{ icone("noire") }}</span><p class="libelle">Adresses et plages</p></div><p class="valeur">{{ entrees|length }}</p><p class="note">{{ entrees|selectattr("source", "equalto", "automatique")|list|length }} automatique{{ "s" if entrees|selectattr("source", "equalto", "automatique")|list|length > 1 }}</p></a>
+  <a class="panneau tuile" href="#pays"><div class="widget-tete"><span class="pastille-ico p-orange">{{ icone("drapeau") }}</span><p class="libelle">Pays bloqués</p></div><p class="valeur">{{ pays_bloques|length }}</p><p class="note">{% for p in pays_bloques[:6] %}{{ p.code|drapeau }} {% endfor %}</p></a>
+  <a class="panneau tuile" href="#reputation"><div class="widget-tete"><span class="pastille-ico {{ 'p-violet' if rep.actif else 'p-gris' }}">{{ icone("liste") }}</span><p class="libelle">Listes de réputation</p></div><p class="valeur">{{ rep.sources.values()|sum if rep.actif else 0 }}</p><p class="note">{{ "plages bloquées par avance" if rep.actif else "désactivées" }}</p></a>
+</div>
+
+<section class="panneau espace" id="ip" aria-labelledby="t-ip">
+  <div class="widget-tete"><span class="pastille-ico p-rouge">{{ icone("noire") }}</span><h2 id="t-ip">Adresses IP bloquées</h2></div>
+  <form class="ligne" method="post" action="/bloquer?retour=/liste-noire" style="margin-bottom:18px">
+    <label class="champ">IP ou plage<input class="mono" name="cible" required placeholder="203.0.113.7 ou 203.0.113.0/24" size="24"></label>
+    <label class="champ">Durée<select name="duree"><option value="24h">24 heures</option><option value="7j">7 jours</option><option value="30j">30 jours</option><option value="definitif">Définitif</option><option value="1h">1 heure</option></select></label>
+    <label class="champ">Sites<select name="site_id"><option value="">Tous les sites</option>{% for s in sites %}<option value="{{ s.id }}">{{ s.nom }}</option>{% endfor %}</select></label>
+    <label class="champ large">Note<input name="note" maxlength="300" placeholder="Pourquoi ?"></label>
+    <button class="rouge" type="submit">{{ icone("noire") }}Bloquer</button>
+  </form>
+  {% if entrees %}
+  <div class="blocages">
+  {% for e in entrees %}
+    <div class="blocage">
+      <div class="haut-blocage">
+        <span class="cible">{% if "/" in e.cible %}{{ e.cible }}{% else %}<a href="/ip/{{ e.cible }}">{{ e.cible }}</a>{% endif %}</span>
+        {% if e.expire_le %}<span class="badge attention">{{ icone("horloge") }}jusqu’au {{ e.expire_le|dh }}</span>{% else %}<span class="badge danger">définitif</span>{% endif %}
+      </div>
+      <div class="meta"><span>{{ e.site_nom or "Tous les sites" }}</span><span>depuis {{ e.cree_le|quand }}</span><span>{% if e.source == "automatique" %}<span class="badge violet">automatique</span>{% else %}manuel{% endif %}</span></div>
+      {% if e.note %}<p class="note-blocage">{{ e.note }}</p>{% endif %}
+      <form class="inline" method="post" action="/liste-noire/{{ e.id }}/supprimer"><button class="discret petit" type="submit">Débloquer</button></form>
+    </div>
+  {% endfor %}
+  </div>
+  {% else %}<p class="vide-etat">Personne n’est bloqué.</p>{% endif %}
+</section>
+
+<section class="panneau espace" id="pays" aria-labelledby="t-pays">
+  <div class="widget-tete"><span class="pastille-ico p-orange">{{ icone("drapeau") }}</span><h2 id="t-pays">Pays bloqués</h2></div>
+  <p class="note" style="margin:-6px 0 16px">Selon le pays indiqué par Cloudflare : ne concerne que les visites venues d’Internet. Vos accès depuis chez vous n’ont pas de pays et ne sont jamais bloqués. Un VPN contourne ce blocage : il arrête surtout les robots en masse.</p>
+  {% if pays_bloques %}
+  <div class="pays-tuiles" style="margin-bottom:18px">
+  {% for p in pays_bloques %}
+    <div class="pays-tuile"><span class="drapeau-grand" aria-hidden="true">{{ p.code|drapeau }}</span>
+      <div><strong>{{ p.nom }}</strong><span><span class="mono">{{ p.code }}</span> · {{ p.site_nom or "tous les sites" }} · {{ p.cree_le|quand }}</span></div>
+      <form class="inline" method="post" action="/pays/{{ p.id }}/supprimer"><button class="discret petit" type="submit" aria-label="Débloquer {{ p.nom }}">Débloquer</button></form>
+    </div>
+  {% endfor %}
+  </div>
+  {% else %}<p class="vide-etat">Aucun pays bloqué.</p>{% endif %}
+  <form class="ligne" method="post" action="/pays/bloquer">
+    <label class="champ">Pays<select name="code" required><option value="">Choisir…</option>{% for code, nom in pays_noms %}<option value="{{ code }}">{{ nom }} ({{ code }}){% if code in pays_sensibles %} ⚠{% endif %}</option>{% endfor %}</select></label>
+    <label class="champ">Sites<select name="site_id"><option value="">Tous les sites</option>{% for s in sites %}<option value="{{ s.id }}">{{ s.nom }}</option>{% endfor %}</select></label>
+    <label class="champ large">Note<input name="note" maxlength="300" placeholder="Pourquoi ?"></label>
+    <label class="case" style="min-height:42px"><input type="checkbox" name="confirme" value="oui"> Je confirme (pays marqué ⚠)</label>
+    <button class="rouge" type="submit">{{ icone("drapeau") }}Bloquer le pays</button>
+  </form>
+
+  <h3 class="sous-titre">Visiteurs par pays <small class="doux" style="font:400 .8rem var(--police)">7 jours</small></h3>
+  <div class="defile cartes-mobile"><table class="cartes">
+    <thead><tr><th>Pays</th><th class="nb">Adresses IP</th><th class="nb">Requêtes</th><th class="nb">Alertes</th></tr></thead>
+    <tbody>{% for p in pays_stats %}<tr><td data-label="Pays">{{ p.code|drapeau }} {{ p.nom }}</td><td data-label="Adresses IP" class="nb">{{ p.ips }}</td><td data-label="Requêtes" class="nb">{{ p.n }}</td><td data-label="Alertes" class="nb">{% if p.alertes %}<span class="badge attention">{{ p.alertes }}</span>{% else %}<span class="doux">0</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="4" class="vide-etat">Pas encore de visite venue de Cloudflare.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+
+<section class="panneau" id="reputation" aria-labelledby="t-rep">
+  <div class="widget-tete"><span class="pastille-ico {{ 'p-violet' if rep.actif else 'p-gris' }}">{{ icone("liste") }}</span><h2 id="t-rep">Listes de réputation</h2>
+    {% if rep.actif %}<span class="badge ok">{{ icone("ok") }}activées</span>{% else %}<span class="badge">désactivées</span>{% endif %}</div>
+  <p class="note" style="margin:-6px 0 16px">Adresses publiées comme malveillantes, téléchargées chaque jour et bloquées par avance sur tous les sites{% if rep.maj %} · mise à jour {{ rep.maj|quand }}{% endif %}.</p>
+  <div class="sources">
+    <div class="source"><strong>Spamhaus DROP</strong><p>Réseaux volés ou loués par des groupes criminels.</p><p class="valeur">{{ rep.sources.get("spamhaus", 0) }}</p><p>plages</p></div>
+    <div class="source"><strong>abuse.ch Feodo Tracker</strong><p>Serveurs de commande de virus bancaires.</p><p class="valeur">{{ rep.sources.get("abusech", 0) }}</p><p>adresses</p></div>
+  </div>
+  <form class="inline" method="post" action="/reputation"><input type="hidden" name="actif" value="{{ "0" if rep.actif else "1" }}"><button class="discret" type="submit" style="margin-top:16px">{{ "Désactiver les listes" if rep.actif else "Activer les listes" }}</button></form>
+</section>
+{% endblock %}

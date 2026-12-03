@@ -1,0 +1,6 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+<div class="widget-tete"><span class="pastille-ico p-violet">{{ icone("bouclier") }}</span><h2>Audit de sécurité</h2><a class="lien-tete" href="/securite#audit">{{ icone("suivant") }}<span class="visuellement-cache">Détail de l'audit</span></a></div>
+{% if not audit_dernier %}<p class="note">Premier audit cette nuit à 3 h 30.</p>{% else %}
+<p class="valeur {% if audit_dernier.problemes %}orange{% else %}vert{% endif %}">{{ audit_dernier.problemes|length }}<small>point{{ "s" if audit_dernier.problemes|length > 1 }} ouvert{{ "s" if audit_dernier.problemes|length > 1 }}</small></p>
+<div class="ligne-info"><span>{{ audit_dernier.ports|length }} ports ouverts</span><span>{{ audit_dernier.t|quand }}</span></div>
+<ul class="liste-simple masque-petit" style="margin-top:10px">{% for v in audit_dernier.problemes.values()|sort %}{% if loop.index <= 4 %}<li><span>{{ v }}</span></li>{% endif %}{% endfor %}</ul>{% endif %}

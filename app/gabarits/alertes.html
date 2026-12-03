@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone %}
+{% block titre %}Alertes{% endblock %}
+{% block contenu %}
+{% set nouvelles = lignes|selectattr("statut", "equalto", "nouvelle")|list %}
+{% set importantes = nouvelles|selectattr("type", "in", ["connexion", "scan"])|list %}
+<div class="entete"><div><h1>Centre de sécurité</h1><p class="sous">Comportements suspects repérés chaque minute dans les journaux de vos sites</p></div>
+  <div class="actions">{% if voir == "nouvelles" %}<a class="bouton discret" href="/alertes?voir=toutes">Voir aussi les traitées</a>{% else %}<a class="bouton discret" href="/alertes">Seulement en attente</a>{% endif %}
+  {% if lignes and voir == "nouvelles" %}<form class="inline" method="post" action="/alertes/tout-ignorer" onsubmit="return confirm('Marquer toutes les alertes comme lues ?')"><button class="discret" type="submit">{{ icone("ok") }}Tout marquer comme lu</button></form>{% endif %}</div></div>
+
+<div class="compteurs">
+  <div class="panneau tuile"><div class="widget-tete"><span class="pastille-ico {{ 'p-orange' if nouvelles else 'p-gris' }}">{{ icone("alertes") }}</span><p class="libelle">En attente</p></div><p class="valeur {% if nouvelles %}orange{% endif %}">{{ nouvelles|length }}</p></div>
+  <div class="panneau tuile"><div class="widget-tete"><span class="pastille-ico {{ 'p-rouge' if importantes else 'p-gris' }}">{{ icone("attention") }}</span><p class="libelle">Importantes</p></div><p class="valeur {% if importantes %}rouge{% endif %}">{{ importantes|length }}</p><p class="note">failles cherchées, connexions forcées</p></div>
+  <div class="panneau tuile"><div class="widget-tete"><span class="pastille-ico p-vert">{{ icone("bouclier") }}</span><p class="libelle">{{ "Traitées" if voir != "nouvelles" else "Affichées" }}</p></div><p class="valeur">{{ (lignes|length - nouvelles|length) if voir != "nouvelles" else lignes|length }}</p>{% if voir == "nouvelles" %}<p class="note"><a href="/alertes?voir=toutes">voir les traitées</a></p>{% endif %}</div>
+</div>
+
+<section class="panneau espace" aria-labelledby="t-liste">
+<div class="widget-tete"><h2 id="t-liste">{{ lignes|length }} alerte{{ "s" if lignes|length > 1 }}{% if voir == "nouvelles" %} en attente{% endif %}</h2></div>
+<div class="alertes-liste">
+{% for a in lignes %}{% set g = GRAVITE.get(a.type, "faible") %}{% set bloquee = a.statut == "bloquee" or a.ip in bloquees %}
+  <article class="alerte {{ g }} {{ 'traitee' if a.statut != 'nouvelle' else '' }}" aria-label="{{ REGLES[a.type] }}, {{ a.ip }}">
+    <span class="pastille-ico {{ 'p-rouge' if g == 'elevee' else ('p-orange' if g == 'moyenne' else 'p-cyan') }}">{{ icone("attention" if g != "faible" else "alertes") }}</span>
+    <div class="corps">
+      <div class="titre-alerte">{{ REGLES[a.type] }}
+        <span class="badge {{ 'danger' if g == 'elevee' else ('attention' if g == 'moyenne' else 'info') }}">Gravité {{ GRAVITE_NOM[g]|lower }}</span>
+        {% if bloquee %}<span class="badge danger">{{ icone("noire") }}bloquée</span>{% elif a.statut == "ignoree" %}<span class="badge">{{ icone("ok") }}lue</span>{% else %}<span class="badge attention">nouvelle</span>{% endif %}</div>
+      <div class="detail">{{ a.detail }}</div>
+      <div class="meta"><a class="ip" href="/ip/{{ a.ip }}">{{ a.ip }}</a><span>{{ a.site_nom or "—" }}</span><span>{{ a.nb }} fois</span><span>{{ icone("horloge") }} {{ a.derniere|quand }}</span></div>
+    </div>
+    <div class="actions">
+      {% if a.ip not in bloquees %}<form class="inline" method="post" action="/bloquer?retour=/alertes"><input type="hidden" name="cible" value="{{ a.ip }}"><input type="hidden" name="duree" value="7j"><input type="hidden" name="note" value="{{ REGLES[a.type] }} : {{ a.detail }}"><button class="rouge" type="submit">{{ icone("noire") }}Bloquer 7 j</button></form>{% endif %}
+      {% if a.statut == "nouvelle" %}<form class="inline" method="post" action="/alertes/{{ a.id }}/ignorer"><button class="discret" type="submit">{{ icone("ok") }}Lu</button></form>{% endif %}
+    </div>
+  </article>
+{% else %}
+  <p class="vide-etat">{{ icone("bouclier") }} Rien à signaler.</p>
+{% endfor %}
+</div>
+</section>
+
+<section class="panneau" aria-labelledby="t-auto">
+<div class="widget-tete"><span class="pastille-ico p-violet">{{ icone("bouclier") }}</span><h2 id="t-auto">Blocage automatique <small>24 h, puis 7 jours en cas de récidive, puis définitif</small></h2></div>
+<form method="post" action="/alertes/automatique">
+  <div class="cases">{% for k, nom in REGLES.items() %}<label class="case"><input type="checkbox" name="{{ k }}" value="1" {% if auto[k] %}checked{% endif %}> {{ nom }}</label>{% endfor %}</div>
+  <p class="note" style="margin-bottom:14px">Les règles « erreurs en série » et « rafale » peuvent toucher un vrai visiteur. Les vrais robots de Google ou Bing ne sont jamais bloqués.</p>
+  <button type="submit">Enregistrer</button>
+</form>
+</section>
+{% endblock %}
+{% block script %}<script>
+// Retour visuel : le bouton cliqué indique que l'action part.
+document.querySelectorAll(".alerte form").forEach(f => f.addEventListener("submit", () => { const b = f.querySelector("button"); b.setAttribute("aria-busy", "true"); b.disabled = true; }));
+</script>{% endblock %}

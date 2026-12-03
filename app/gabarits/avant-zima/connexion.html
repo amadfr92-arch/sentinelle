@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="color-scheme" content="dark">
+<title>Connexion · Sentinelle</title><link rel="stylesheet" href="/static/sentinelle.css"></head>
+<body>
+<div class="ecran-connexion">
+  <div class="carte">
+    <p class="marque" style="padding:0;margin:0 0 18px"><span class="point" aria-hidden="true"></span>Sentinelle</p>
+    <h1 style="margin:0;font-size:1.35rem">Connexion</h1>
+    <p class="doux" style="margin:4px 0 0">Surveillance de vos sites, accès réservé.</p>
+    {% if not configure %}<div class="boite rouge" style="margin-top:16px">Sentinelle n’est pas configurée : SENTINELLE_MOT_DE_PASSE et SENTINELLE_SECRET manquent.</div>{% endif %}
+    {% if erreur %}<div class="boite rouge" role="alert" style="margin-top:16px">{{ erreur }}</div>{% endif %}
+    <form method="post" action="/connexion">
+      <input type="hidden" name="suite" value="{{ suite }}">
+      <label class="champ">Mot de passe<input type="password" name="mot_de_passe" autocomplete="current-password" required autofocus></label>
+      <button type="submit">Entrer</button>
+    </form>
+  </div>
+</div>
+</body></html>

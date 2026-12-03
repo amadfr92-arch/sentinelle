@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titre %}Serveur{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1>Serveur Proxmox</h1><p class="sous">Relevé en direct par l’API en lecture seule · alerte Telegram au-delà de {{ seuils[0]|int }} % de mémoire, {{ seuils[1]|int }} % de disque, {{ seuils[2] }} °C, et quand une machine s’arrête</p></div></div>
+<div id="vivant">{% include "_serveur_vivant.html" %}</div>
+{% endblock %}
+{% block script %}<script>
+// Actualisation en direct toutes les 1,5 s, en pause quand l'onglet est caché ; les jauges glissent vers leur nouvelle valeur.
+const zone = document.getElementById("vivant");
+setInterval(() => actualiserZone(zone, "/serveur?partiel=1"), 1500);
+document.addEventListener("visibilitychange", () => actualiserZone(zone, "/serveur?partiel=1"));
+</script>{% endblock %}

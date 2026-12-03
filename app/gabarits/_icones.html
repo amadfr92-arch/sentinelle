@@ -1,0 +1,64 @@
+{% macro icone(nom) -%}
+<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+{%- if nom == "vue" %}<rect x="3" y="3" width="7.5" height="9" rx="2.5"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="2.5"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="2.5"/><rect x="3" y="15" width="7.5" height="6" rx="2.5"/>
+{%- elif nom == "sites" %}<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
+{%- elif nom == "journal" %}<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>
+{%- elif nom == "alertes" %}<path d="M12 3l8 3.5v5.5c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6.5z"/><path d="M12 8v4M12 16h.01"/>
+{%- elif nom == "noire" %}<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>
+{%- elif nom == "serveur" %}<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>
+{%- elif nom == "quitter" %}<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
+{%- elif nom == "haut" %}<path d="M12 19V5M5 12l7-7 7 7"/>
+{%- elif nom == "bas" %}<path d="M12 5v14M5 12l7 7 7-7"/>
+{%- elif nom == "retour" %}<path d="M15 18l-6-6 6-6"/>
+{%- elif nom == "suivant" %}<path d="M9 18l6-6-6-6"/>
+{%- elif nom == "cadenas" %}<rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+{%- elif nom == "cpu" %}<rect x="6" y="6" width="12" height="12" rx="2.5"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/>
+{%- elif nom == "memoire" %}<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 10.5v3M11 10.5v3M15 10.5v3M6 17v2.5M18 17v2.5"/>
+{%- elif nom == "disque" %}<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>
+{%- elif nom == "thermo" %}<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/>
+{%- elif nom == "vm" %}<rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16v4"/>
+{%- elif nom == "conteneur" %}<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>
+{%- elif nom == "eclair" %}<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>
+{%- elif nom == "horloge" %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+{%- elif nom == "bouclier" %}<path d="M12 3l8 3.5v5.5c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6.5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>
+{%- elif nom == "drapeau" %}<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>
+{%- elif nom == "liste" %}<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/>
+{%- elif nom == "menu" %}<path d="M4 7h16M4 12h16M4 17h16"/>
+{%- elif nom == "fermer" %}<path d="M6 6l12 12M18 6L6 18"/>
+{%- elif nom == "replier" %}<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15 10l-2 2 2 2"/>
+{%- elif nom == "oeil" %}<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
+{%- elif nom == "cloche" %}<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>
+{%- elif nom == "plus" %}<path d="M12 5v14M5 12h14"/>
+{%- elif nom == "ok" %}<path d="M20 6L9 17l-5-5"/>
+{%- elif nom == "attention" %}<path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>
+{%- elif nom == "panne" %}<circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/>
+{%- elif nom == "activite" %}<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+{%- elif nom == "reglages" %}<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>
+{%- endif %}
+</svg>
+{%- endmacro %}
+
+{# Jauge circulaire : pct 0-100, couleur selon les seuils donnés (attention, danger). La clé sert à l'actualisation en direct. #}
+{% macro jauge(cle, pct, valeur, libelle, sous="", attention=75, danger=90, neutre=false) -%}
+{%- set p = [[pct or 0, 0]|max, 100]|min -%}
+{%- set etat = "vide" if pct is none else ("bleu" if neutre and p < danger else ("danger" if p >= danger else ("attention" if p >= attention else "ok"))) -%}
+<figure class="jauge {{ etat }}" data-k="{{ cle }}">
+  <svg viewBox="0 0 120 120" role="img" aria-label="{{ libelle }} : {{ valeur }}{% if etat == 'danger' %}, seuil d’alerte dépassé{% elif etat == 'attention' %}, élevé{% endif %}">
+    <circle class="jauge-fond" cx="60" cy="60" r="50"/>
+    <circle class="jauge-arc" cx="60" cy="60" r="50" pathLength="100" style="stroke-dashoffset: {{ 100 - p }}"/>
+  </svg>
+  <figcaption><span class="jauge-valeur" data-v>{{ valeur }}</span><span class="jauge-libelle">{{ libelle }}</span>{% if sous %}<span class="jauge-sous" data-v>{{ sous }}</span>{% endif %}</figcaption>
+</figure>
+{%- endmacro %}
+
+{# Pastille d'état : toujours icône + libellé, jamais la couleur seule. #}
+{% macro etat_site(st) -%}
+{%- if st == "ok" %}<span class="badge ok">{{ icone("ok") }}En ligne</span>
+{%- elif st == "panne" %}<span class="badge danger">{{ icone("panne") }}En panne</span>
+{%- elif st == "hoquet" %}<span class="badge attention">{{ icone("attention") }}Contrôle raté</span>
+{%- else %}<span class="badge">{{ icone("horloge") }}Inconnu</span>{% endif %}
+{%- endmacro %}
+
+{% macro code_http(code) -%}
+<span class="code-http c{{ (code or 0) // 100 }}{% if code == 403 %} c403{% endif %}">{{ code if code else "—" }}</span>
+{%- endmacro %}

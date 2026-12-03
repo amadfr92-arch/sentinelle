@@ -1,0 +1,12 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+{% from "_graphiques.html" import pixels, cadran, courbe_aire, petales %}
+<div class="widget-tete"><h2>Visiteurs par pays</h2>{% if pays_visites %}<span class="pilule-blanche"><b>{{ pays_visites|sum(attribute="ips") }}</b> adresses IP</span>{% endif %}</div>
+{% if not pays_visites %}<p class="vide-etat">Pas encore de visite venue de Cloudflare.</p>{% else %}
+{% set classes = ["pt-vert", "pt-bleu", "pt-violet", "pt-orange", "pt-rose"] %}
+{# 4 pays au plus, le reste regroupé dans « autres » (plus lisible). #}
+{% set tete = pays_visites[:3] if pays_visites|length > 4 else pays_visites %}
+{% set reste = pays_visites[3:]|sum(attribute="ips") if pays_visites|length > 4 else 0 %}
+{% set parts = tete|map(attribute="pays")|list + (["autres"] if reste else []) %}
+{% set valeurs = tete|map(attribute="ips")|list + ([reste] if reste else []) %}
+<div class="petales-zone">{{ petales(parts|zip_list(valeurs, classes), pays_visites|length, "pays") }}</div>
+<ul class="pilules-legende">{% for p in pays_visites %}<li><i class="{{ classes[loop.index0] }}"></i><span>{{ p.pays|drapeau }} {{ p.pays }}</span><b>{{ p.ips }}</b></li>{% endfor %}</ul>{% endif %}

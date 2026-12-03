@@ -1,0 +1,7 @@
+[Unit]
+Description=Sentinelle : pare-feu du port des journaux (UDP 5514)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/sentinelle/deploy/pare-feu.sh

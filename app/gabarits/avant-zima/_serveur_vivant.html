@@ -1,0 +1,30 @@
+{% if not d %}
+<div class="carte"><p class="vide-etat">Pas encore de relevé (accès à l’API Proxmox non configuré, ou premier relevé dans moins d’une minute).</p></div>
+{% elif d.erreur %}
+<div class="carte"><p class="vide-etat">{{ d.erreur }} ({{ d.t|quand }}).</p></div>
+{% else %}
+<div class="carte" style="margin-bottom:16px">
+<h2>État</h2>
+<table><tbody>
+<tr><th>Processeur</th><td>{{ d.cpu }} %{% if d.temperature is not none %} · <span class="{{ 'rouge' if d.temperature >= seuils[2] }}">{{ "%.0f"|format(d.temperature) }} °C</span>{% endif %}</td></tr>
+<tr><th>Mémoire</th><td class="{{ 'rouge' if d.memoire >= seuils[0] }}">{{ d.memoire }} %</td></tr>
+<tr><th>Allumé depuis</th><td>{{ d.uptime|duree }}</td></tr>
+<tr><th>Relevé</th><td class="doux"><span class="pastille-direct"></span> en direct, mis à jour toutes les 1,5 seconde</td></tr>
+</tbody></table>
+</div>
+<div class="carte" style="margin-bottom:16px">
+<h2>Disques</h2>
+<table><thead><tr><th>Stockage</th><th>Occupé</th><th style="width:45%"></th></tr></thead><tbody>
+{% for s in d.stockages %}<tr><td>{{ s.nom }}</td><td class="{{ 'rouge' if s.pct >= seuils[1] }}">{{ s.pct }} %</td>
+<td><div class="barres petites"><span style="flex:{{ s.pct }}" class="{{ 'panne' if s.pct >= seuils[1] else ('partiel' if s.pct >= 75 else '') }}"></span><span class="vide" style="flex:{{ 100 - s.pct }}"></span></div></td></tr>{% endfor %}
+</tbody></table>
+</div>
+<div class="carte">
+<h2>Machines</h2>
+<div class="defile"><table><thead><tr><th>N°</th><th>Nom</th><th>Type</th><th>État</th><th>Processeur</th><th>Mémoire</th></tr></thead><tbody>
+{% for m in d.machines %}<tr><td class="mono">{{ m.id }}</td><td>{{ m.nom }}</td><td class="doux">{{ m.type }}</td>
+<td>{% if m.statut == "running" %}<span class="etiquette ok">en marche</span>{% else %}<span class="etiquette">arrêtée</span>{% endif %}</td>
+<td>{{ m.cpu if m.statut == "running" else "—" }}{{ " %" if m.statut == "running" }}</td><td>{{ (m.memoire ~ " %") if m.memoire is not none and m.statut == "running" else "—" }}</td></tr>{% endfor %}
+</tbody></table></div>
+</div>
+{% endif %}

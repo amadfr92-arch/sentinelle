@@ -1,0 +1,18 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+{% from "_graphiques.html" import pixels, cadran, courbe_aire, petales %}
+<div class="assistant">
+  <div class="cubes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <h2>Sentinelle vous dit…</h2>
+  <p>{% if resume.en_panne %}{{ resume.en_panne }} site{{ "s" if resume.en_panne > 1 }} en panne : c’est la priorité.{% elif resume.importantes %}Tout répond. {{ resume.importantes }} alerte{{ "s" if resume.importantes > 1 }} importante{{ "s" if resume.importantes > 1 }} à regarder.{% else %}Tout répond, rien d’important cette nuit.{% endif %}
+    {% if audit_dernier and audit_dernier.problemes %}L’audit garde {{ audit_dernier.problemes|length }} point{{ "s" if audit_dernier.problemes|length > 1 }} ouvert{{ "s" if audit_dernier.problemes|length > 1 }}.{% endif %}</p>
+  <div class="suggestions">
+    {% if nb_alertes %}<a href="/alertes">Voir les {{ nb_alertes }} alertes</a>{% endif %}
+    <a href="/securite#audit">Ouvrir l’audit</a>
+    <a href="/liste-noire">Qui est bloqué ?</a>
+    <a href="/serveur">État du serveur</a>
+  </div>
+  <form class="assistant-recherche" action="/journal" method="get" role="search">
+    <input name="ip" placeholder="Rechercher une adresse IP…" inputmode="decimal" aria-label="Rechercher une adresse IP dans le journal">
+    <input type="hidden" name="periode" value="7j"><button type="submit" aria-label="Rechercher">↗</button>
+  </form>
+</div>

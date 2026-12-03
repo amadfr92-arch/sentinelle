@@ -1,0 +1,235 @@
+"""Surveillance du serveur Proxmox par son API, avec un jeton en lecture seule (rôle PVEAuditor).
+
+Chaque minute : mémoire, disque système, stockages, température du processeur, état des VM
+et conteneurs. Alerte quand un seuil est franchi, puis quand tout revient à la normale.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+
+import httpx
+
+from . import db
+from .config import Reglages
+
+log = logging.getLogger("sentinelle.serveur")
+SEUIL_DISQUE = 90.0     # %
+SEUIL_MEMOIRE = 92.0    # %
+SEUIL_TEMPERATURE = 85  # °C (le processeur se protège vers 100 °C)
+SEUIL_GPU = 90          # °C (les Quadro P4000 ralentissent à 93 °C, s'arrêtent à 96 °C)
+NOMS_GPU = {"hote": "Carte du serveur", "vm": "Carte de la VM de jeux"}
+_gpus: dict[str, tuple[float, dict]] = {}
+
+
+def noter_gpu(texte: str) -> bool:
+    """Mesure envoyée par le relais des cartes graphiques (« GPU {json} »)."""
+    import json
+    try:
+        g = json.loads(texte.removeprefix("GPU ").strip())
+    except ValueError:
+        return False
+    if not isinstance(g, dict) or g.get("ou") not in NOMS_GPU:
+        return False
+    propre = {k: g.get(k) for k in ("ou", "nom", "temp", "charge", "mem", "mem_total", "watts", "watts_max", "ventilo")}
+    propre["libelle"] = NOMS_GPU[g["ou"]]
+    propre["mem_pct"] = round(100 * g["mem"] / g["mem_total"], 1) if isinstance(g.get("mem"), (int, float)) and g.get("mem_total") else None
+    _gpus[g["ou"]] = (time.time(), propre)
+    return True
+
+
+SEUIL_POOL = 85.0       # % d'un espace de stockage des VM (LVM thin) : à 100 %, toutes ses VM se bloquent
+SEUIL_POOL_META = 80.0  # % des métadonnées du même espace (même effet)
+_materiel: dict[str, tuple[float, list]] = {}
+
+
+def noter_materiel(texte: str) -> bool:
+    """« STOCKAGE [json] » ou « DISQUES [json] » envoyés toutes les 10 min par le relais de l'hôte."""
+    import json
+    genre, _, corps = texte.partition(" ")
+    if genre not in ("STOCKAGE", "DISQUES"):
+        return False
+    try:
+        liste = json.loads(corps)
+    except ValueError:
+        return False
+    if not isinstance(liste, list):
+        return False
+    _materiel[genre] = (time.time(), [x for x in liste if isinstance(x, dict)])
+    return True
+
+
+def materiel(genre: str) -> list[dict]:
+    t, liste = _materiel.get(genre, (0, []))
+    return liste if time.time() - t < 30 * 60 else []
+
+
+def probleme_disque(dq: dict) -> str | None:
+    """Raison d'inquiétude pour un disque, ou None."""
+    if dq.get("sain") is False:
+        return "le test de santé SMART échoue"
+    if (dq.get("defauts") or 0) > 0:
+        return f"{dq['defauts']} secteur(s) défectueux ou erreur(s)"
+    if (dq.get("usure") or 0) >= 80:
+        return f"usé à {dq['usure']} %"
+    if dq.get("temp") is not None and dq["temp"] >= (70 if dq.get("nvme") else 60):
+        return f"trop chaud ({dq['temp']} °C)"
+    return None
+
+
+def gpus() -> list[dict]:
+    """Cartes mesurées depuis moins de 30 s (la VM de jeux éteinte disparaît d'elle-même)."""
+    return [g for t, g in sorted(_gpus.values(), key=lambda x: x[1]["ou"]) if time.time() - t < 30]
+_dernier: dict = {}
+
+
+def _api(r: Reglages, chemin: str):
+    # Certificat auto-signé de Proxmox, sur le réseau local uniquement.
+    rep = httpx.get(f"{r.proxmox_url.rstrip('/')}/api2/json{chemin}", headers={"Authorization": f"PVEAPIToken={r.proxmox_jeton}"},
+                    timeout=10, verify=False)
+    rep.raise_for_status()
+    return rep.json()["data"]
+
+
+def _temperature(capteurs: dict) -> float | None:
+    """Température la plus haute du processeur (puce coretemp / k10temp)."""
+    meilleure = None
+    for puce, valeurs in (capteurs or {}).items():
+        if not puce.startswith(("coretemp", "k10temp", "zenpower")) or not isinstance(valeurs, dict):
+            continue
+        for cle, mesure in valeurs.items():
+            if isinstance(mesure, dict):
+                for nom, v in mesure.items():
+                    if nom.endswith("_input") and isinstance(v, (int, float)):
+                        meilleure = v if meilleure is None else max(meilleure, v)
+    return meilleure
+
+
+def releve(r: Reglages) -> dict | None:
+    """État actuel du serveur, ou None si l'API n'est pas configurée ou injoignable."""
+    if not (r.proxmox_url and r.proxmox_jeton):
+        return None
+    try:
+        ressources = _api(r, "/cluster/resources")
+        noeud = next((x for x in ressources if x.get("type") == "node"), None)
+        statut = _api(r, f"/nodes/{noeud['node']}/status") if noeud else {}
+    except (httpx.HTTPError, KeyError, StopIteration, ValueError) as e:
+        log.warning("API Proxmox injoignable : %s", e.__class__.__name__)
+        return {"erreur": "API Proxmox injoignable", "t": int(time.time())}
+    capteurs = statut.get("sensorsJson")
+    if isinstance(capteurs, str):
+        import json
+        try:
+            capteurs = json.loads(capteurs)
+        except ValueError:
+            capteurs = {}
+    mem = statut.get("memory") or {}
+    racine = statut.get("rootfs") or {}
+    machines = sorted(
+        ({"id": int(x["vmid"]), "nom": x.get("name") or str(x["vmid"]), "type": "VM" if x["type"] == "qemu" else "conteneur",
+          "statut": x.get("status"), "cpu": round(100 * (x.get("cpu") or 0), 1),
+          "memoire": round(100 * (x.get("mem") or 0) / x["maxmem"], 1) if x.get("maxmem") else None}
+         for x in ressources if x.get("type") in ("qemu", "lxc")), key=lambda m: m["id"])
+    stockages = sorted(({"nom": x["storage"], "pct": round(100 * x["disk"] / x["maxdisk"], 1)}
+                 for x in ressources if x.get("type") == "storage" and x.get("status") == "available" and x.get("maxdisk")), key=lambda x: x["nom"])
+    if racine.get("total"):
+        stockages.insert(0, {"nom": "système (/)", "pct": round(100 * racine["used"] / racine["total"], 1)})
+    d = {
+        "t": int(time.time()),
+        "cpu": round(100 * (statut.get("cpu") or 0), 1),
+        "memoire": round(100 * (mem.get("total", 0) - mem.get("available", mem.get("free", 0))) / mem["total"], 1) if mem.get("total") else None,
+        "temperature": _temperature(capteurs),
+        "uptime": statut.get("uptime"),
+        "coeurs": (statut.get("cpuinfo") or {}).get("cpus"),
+        "processeur": (statut.get("cpuinfo") or {}).get("model"),
+        "mem_utilise": (mem.get("total", 0) - mem.get("available", mem.get("free", 0))) if mem.get("total") else None,
+        "mem_total": mem.get("total"),
+        "racine_utilise": racine.get("used"),
+        "racine_total": racine.get("total"),
+        "noeud": noeud.get("node") if noeud else None,
+        "gpus": gpus(),
+        "pools": materiel("STOCKAGE"),
+        "disques_sante": materiel("DISQUES"),
+        "stockages": stockages,
+        "machines": machines,
+    }
+    _dernier.clear()
+    _dernier.update(d)
+    return d
+
+
+def releve_recent(r: Reglages, age_max: float = 1) -> dict | None:
+    """Relevé de moins de 1 s (plusieurs onglets ouverts ne multiplient pas les appels à Proxmox)."""
+    if _dernier and time.time() - _dernier.get("t_precis", 0) < age_max:
+        return dict(_dernier)
+    d = releve(r)
+    if d is not None and not d.get("erreur"):
+        _dernier["t_precis"] = time.time()
+    return d
+
+
+def dernier() -> dict:
+    return dict(_dernier)
+
+
+def _bascule(cle: str, probleme: bool, debut: str, fin: str) -> str | None:
+    """Message seulement au changement d'état (problème apparu / disparu)."""
+    avant = db.reglage(f"srv.{cle}", "0") == "1"
+    if probleme == avant:
+        return None
+    db.ecrire_reglage(f"srv.{cle}", "1" if probleme else "0")
+    return debut if probleme else fin
+
+
+def alertes(d: dict | None) -> list[str]:
+    if not d or d.get("erreur"):
+        return []
+    messages = []
+    if d.get("memoire") is not None:
+        m = _bascule("memoire", d["memoire"] >= SEUIL_MEMOIRE, f"🧠 Mémoire du serveur presque pleine : {d['memoire']} %",
+                     f"🧠 Mémoire du serveur revenue à la normale ({d['memoire']} %)")
+        messages.append(m)
+    if d.get("temperature") is not None:
+        messages.append(_bascule("temperature", d["temperature"] >= SEUIL_TEMPERATURE,
+                                 f"🌡️ Processeur du serveur très chaud : {d['temperature']:.0f} °C",
+                                 f"🌡️ Température du processeur revenue à {d['temperature']:.0f} °C"))
+    for s in d["stockages"]:
+        messages.append(_bascule(f"disque.{s['nom']}", s["pct"] >= SEUIL_DISQUE, f"💾 Disque « {s['nom']} » presque plein : {s['pct']} %",
+                                 f"💾 Disque « {s['nom']} » : place libérée ({s['pct']} %)"))
+    for p in d.get("pools") or []:
+        nom = f"{p.get('groupe')}/{p.get('nom')}"
+        plein = (p.get("donnees") or 0) >= SEUIL_POOL or (p.get("meta") or 0) >= SEUIL_POOL_META
+        messages.append(_bascule(f"pool.{nom}", plein,
+            f"💽 Espace des VM « {nom} » presque plein : données {p.get('donnees')} %, métadonnées {p.get('meta')} %. À 100 %, ses VM se bloquent.",
+            f"💽 Espace des VM « {nom} » : de nouveau sous les seuils ({p.get('donnees')} %)"))
+    for dq in d.get("disques_sante") or []:
+        raison = probleme_disque(dq)
+        messages.append(_bascule(f"smart.{dq.get('disque')}", raison is not None,
+            f"🩺 Disque {dq.get('disque')} ({dq.get('modele')}) : {raison}. Pensez à vérifier la sauvegarde.",
+            f"🩺 Disque {dq.get('disque')} : de nouveau normal"))
+    for g in d.get("gpus") or []:
+        if isinstance(g.get("temp"), (int, float)):
+            messages.append(_bascule(f"gpu.{g['ou']}", g["temp"] >= SEUIL_GPU, f"🔥 {g['libelle']} très chaude : {g['temp']} °C (charge {g.get('charge')} %)",
+                                     f"🔥 {g['libelle']} revenue à {g['temp']} °C"))
+    # Redémarrage de l'hôte : sa durée d'allumage repart de zéro (Sentinelle elle-même était alors éteinte).
+    up = d.get("uptime")
+    if up:
+        avant = int(db.reglage("srv.uptime", "0") or 0)
+        db.ecrire_reglage("srv.uptime", str(up))
+        if avant and up < avant:
+            arrets = [m for m in d["machines"] if m["statut"] != "running"]
+            messages.append(f"🔁 Le serveur Proxmox a redémarré (allumé depuis {up // 60} min).\n"
+                            f"{len(d['machines']) - len(arrets)} machine(s) de nouveau en marche"
+                            + (f", arrêtée(s) : {', '.join(m['nom'] for m in arrets)}" if arrets else "") + ".")
+    # Machines : alerte quand une machine qui tournait s'arrête, et quand elle redémarre.
+    for m in d["machines"]:
+        cle = f"machine.{m['id']}"
+        avant = db.reglage(cle, "")
+        if avant != m["statut"]:
+            db.ecrire_reglage(cle, m["statut"] or "")
+            if avant == "running" and m["statut"] != "running":
+                messages.append(f"⛔ {m['type'].capitalize()} {m['id']} « {m['nom']} » s’est arrêté(e)")
+            elif avant and avant != "running" and m["statut"] == "running":
+                messages.append(f"▶️ {m['type'].capitalize()} {m['id']} « {m['nom']} » a démarré")
+    return [m for m in messages if m]

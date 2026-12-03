@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titre %}Journal{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1>Journal</h1><p class="sous">Chaque requête reçue par vos sites</p></div></div>
+<div class="carte" style="margin-bottom:16px">
+<form class="ligne" method="get" action="/journal" role="search">
+  <label class="champ">Site<select name="site"><option value="">Tous</option>{% for s in sites %}<option value="{{ s.id }}" {% if filtres.site == s.id|string %}selected{% endif %}>{{ s.nom }}</option>{% endfor %}</select></label>
+  <label class="champ">IP<input class="mono" name="ip" value="{{ filtres.ip }}" size="16"></label>
+  <label class="champ">Chemin contient<input name="chemin" value="{{ filtres.chemin }}" placeholder="/wp-admin"></label>
+  <label class="champ">Réponse<select name="statut">
+    {% for v, l in [("", "Toutes"), ("2", "2xx réussies"), ("3", "3xx redirections"), ("4", "4xx erreurs"), ("403", "403 refusées"), ("5", "5xx pannes")] %}<option value="{{ v }}" {% if filtres.statut == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+  </select></label>
+  <label class="champ">Période<select name="periode">{% for v, l in [("1h", "1 heure"), ("24h", "24 heures"), ("7j", "7 jours"), ("30j", "30 jours")] %}<option value="{{ v }}" {% if filtres.periode == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  <button type="submit">Filtrer</button>
+</form>
+</div>
+<div class="carte">
+<h2>{{ total }} requête{{ "s" if total > 1 }} <small>page {{ page_n }} sur {{ pages }}</small></h2>
+<div class="defile"><table>
+<thead><tr><th>Date</th><th>Site</th><th>IP</th><th>Pays</th><th>Requête</th><th class="nb">Code</th><th>Navigateur</th></tr></thead>
+<tbody>{% for l in lignes %}
+<tr {% if l.ip in bloquees %}class="bloquee"{% endif %}><td class="mono doux">{{ l.t|dh }}</td><td>{{ l.site_nom }}</td><td class="ip"><a href="/ip/{{ l.ip }}">{{ l.ip }}</a></td><td>{{ l.pays|drapeau }}</td>
+<td class="uri"><strong>{{ l.methode }}</strong> {{ l.uri }}</td><td class="nb s{{ (l.statut or 0) // 100 }} {% if l.statut == 403 %}s403{% endif %}">{{ l.statut }}</td><td class="ua">{{ l.ua }}</td></tr>
+{% else %}<tr><td colspan="7" class="vide-etat">Aucune requête ne correspond.</td></tr>{% endfor %}</tbody></table></div>
+<div class="pagination">{% if page_n > 1 %}<a class="bouton discret" href="{{ lien(page_n - 1) }}">← Plus récentes</a>{% endif %}{% if page_n < pages %}<a class="bouton discret" href="{{ lien(page_n + 1) }}">Plus anciennes →</a>{% endif %}</div>
+</div>
+{% endblock %}

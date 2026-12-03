@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titre %}Alertes{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1>Alertes</h1><p class="sous">Comportements suspects repérés chaque minute dans les journaux</p></div>
+  <div class="actions">{% if voir == "nouvelles" %}<a class="bouton discret" href="/alertes?voir=toutes">Voir aussi les traitées</a>{% else %}<a class="bouton discret" href="/alertes">Seulement en attente</a>{% endif %}
+  {% if lignes and voir == "nouvelles" %}<form class="inline" method="post" action="/alertes/tout-ignorer" onsubmit="return confirm('Marquer toutes les alertes comme lues ?')"><button class="discret" type="submit">Tout marquer comme lu</button></form>{% endif %}</div></div>
+
+<div class="carte" style="margin-bottom:16px">
+<h2>{{ lignes|length }} alerte{{ "s" if lignes|length > 1 }}{% if voir == "nouvelles" %} en attente{% endif %}</h2>
+<div class="defile"><table>
+<thead><tr><th>Quand</th><th>Site</th><th>IP</th><th>Règle</th><th>Détail</th><th>État</th><th>Actions</th></tr></thead>
+<tbody>{% for a in lignes %}
+<tr {% if a.ip in bloquees %}class="bloquee"{% endif %}><td class="doux">{{ a.derniere|quand }}</td><td>{{ a.site_nom }}</td><td class="ip"><a href="/ip/{{ a.ip }}">{{ a.ip }}</a></td>
+<td><span class="etiquette alerte">{{ REGLES[a.type] }}</span></td><td>{{ a.detail }}</td>
+<td>{% if a.statut == "bloquee" or a.ip in bloquees %}<span class="etiquette rouge">bloquée</span>{% elif a.statut == "ignoree" %}<span class="etiquette">lue</span>{% else %}<span class="etiquette alerte">nouvelle</span>{% endif %}</td>
+<td class="actions">{% if a.ip not in bloquees %}<form class="inline" method="post" action="/bloquer?retour=/alertes"><input type="hidden" name="cible" value="{{ a.ip }}"><input type="hidden" name="duree" value="7j"><input type="hidden" name="note" value="{{ REGLES[a.type] }} : {{ a.detail }}"><button class="rouge" type="submit">Bloquer 7 j</button></form>{% endif %}
+  {% if a.statut == "nouvelle" %}<form class="inline" method="post" action="/alertes/{{ a.id }}/ignorer"><button class="discret" type="submit">Lu</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="vide-etat">Rien à signaler.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+
+<div class="carte">
+<h2>Blocage automatique <small>24 heures, réversible depuis la liste noire</small></h2>
+<form method="post" action="/alertes/automatique">
+  {% for k, nom in REGLES.items() %}<label style="display:flex;gap:10px;align-items:center;padding:6px 0"><input type="checkbox" name="{{ k }}" value="1" {% if auto[k] %}checked{% endif %}> {{ nom }}</label>{% endfor %}
+  <p class="doux">Conseillé : « Recherche de failles » seulement. Les autres règles peuvent toucher un vrai visiteur.</p>
+  <button type="submit">Enregistrer</button>
+</form>
+</div>
+{% endblock %}

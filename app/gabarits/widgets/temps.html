@@ -1,0 +1,6 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+{% from "_graphiques.html" import pixels, cadran, courbe_aire, petales %}
+<div class="vive-tete"><span class="vive-ico">{{ icone("eclair") }}</span><span>Temps de réponse</span></div>
+<p class="vive-valeur">{{ resume.temps_moyen if resume.temps_moyen is not none else "—" }}<span> ms</span></p>
+<span class="vive-pastille">moyenne des sites · 24 h</span>
+{{ pixels(series.temps, 7, "Temps de réponse moyen par heure") }}

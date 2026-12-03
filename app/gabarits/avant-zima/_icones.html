@@ -1,0 +1,16 @@
+{% macro icone(nom) -%}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{%- if nom == "vue" %}<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>
+{%- elif nom == "sites" %}<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
+{%- elif nom == "journal" %}<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>
+{%- elif nom == "alertes" %}<path d="M12 3l8 3.5v5.5c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6.5z"/><path d="M12 8v4M12 16h.01"/>
+{%- elif nom == "noire" %}<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>
+{%- elif nom == "serveur" %}<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/>
+{%- elif nom == "quitter" %}<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
+{%- elif nom == "haut" %}<path d="M12 19V5M5 12l7-7 7 7"/>
+{%- elif nom == "bas" %}<path d="M12 5v14M5 12l7 7 7-7"/>
+{%- elif nom == "retour" %}<path d="M15 18l-6-6 6-6"/>
+{%- elif nom == "cadenas" %}<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+{%- elif nom == "suite" %}<path d="M9 18l6-6-6-6"/>
+{%- endif %}</svg>
+{%- endmacro %}

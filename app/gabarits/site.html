@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone, etat_site, jauge %}
+{% block titre %}{{ s.nom }}{% endblock %}
+{% block contenu %}
+{% set st = etat.statut %}
+<a class="retour" href="/sites">{{ icone("retour") }} Sites</a>
+
+<div class="entete">
+  <div class="tete-site">
+    <div class="rond {{ st if st != 'ok' else '' }}" aria-hidden="true">{{ icone("bas" if st == "panne" else ("attention" if st == "hoquet" else "haut")) }}</div>
+    <div style="min-width:0">
+      <h1>{{ s.nom }}</h1>
+      <p class="sous" style="margin:4px 0 8px">{% if s.url_controle %}<a href="{{ s.url_controle }}" target="_blank" rel="noopener">{{ s.url_controle }}</a>{% else %}Aucune adresse surveillée : <a href="/sites">renseignez-la</a>{% endif %}</p>
+      <div class="etiquettes">{{ etat_site(st) }}<span class="etiquette mono">{{ s.cle }}</span>{% if s.ip_source %}<span class="etiquette mono">serveur {{ s.ip_source }}</span>{% endif %}{% if s.chemin_connexion %}<span class="etiquette mono">connexion {{ s.chemin_connexion }}</span>{% endif %}</div>
+    </div>
+  </div>
+  <div class="actions"><a class="bouton discret" href="/journal?site={{ s.id }}">{{ icone("journal") }}Journal</a><a class="bouton discret" href="/sites">{{ icone("reglages") }}Réglages</a></div>
+</div>
+
+<div class="bureau" data-rafraichir="site-bureau">
+  <div class="panneau tuile w-4">
+    <div class="widget-tete"><span class="pastille-ico {{ 'p-vert' if st == 'ok' else ('p-rouge' if st == 'panne' else ('p-orange' if st == 'hoquet' else 'p-gris')) }}">{{ icone("activite") }}</span><p class="libelle">Statut actuel</p></div>
+    {% if st == "ok" %}<p class="valeur vert">En ligne</p><p class="note">depuis {{ (now_ts - etat.depuis)|duree if etat.depuis else "le début de la surveillance" }}</p>
+    {% elif st == "panne" %}<p class="valeur rouge">En panne</p><p class="note">depuis {{ (now_ts - etat.depuis)|duree }} · {{ etat.dernier.erreur }}</p>
+    {% elif st == "hoquet" %}<p class="valeur orange">Contrôle raté</p><p class="note">{{ etat.dernier.erreur }} · à confirmer au prochain contrôle</p>
+    {% else %}<p class="valeur doux">Inconnu</p><p class="note">pas encore de contrôle</p>{% endif %}
+  </div>
+  <div class="panneau tuile w-4">
+    <div class="widget-tete"><span class="pastille-ico p-cyan">{{ icone("eclair") }}</span><p class="libelle">Dernier contrôle</p></div>
+    <p class="valeur">{% if etat.dernier and etat.dernier.duree_ms %}{{ etat.dernier.duree_ms }}<small>ms</small>{% else %}—{% endif %}</p>
+    <p class="note">{{ etat.dernier.t|quand if etat.dernier else "jamais" }} · toutes les minutes{% if etat.dernier and etat.dernier.code %} · HTTP {{ etat.dernier.code }}{% endif %}</p>
+  </div>
+  <div class="panneau tuile w-4">
+    <div class="widget-tete"><span class="pastille-ico p-vert">{{ icone("haut") }}</span><p class="libelle">Disponibilité 24 h</p></div>
+    <p class="valeur {% if (stats['24h'][0] or 100) < 99 %}orange{% else %}vert{% endif %}">{{ stats["24h"][0]|pct(2) }}</p>
+    <p class="note">{{ pannes["24h"]|length }} panne{{ "s" if pannes["24h"]|length > 1 }}, {{ (pannes["24h"]|sum(attribute="duree"))|duree }} d’arrêt</p>
+  </div>
+
+  <div class="pile w-8">
+    <section class="panneau" aria-labelledby="t-24">
+      <div class="widget-tete"><h2 id="t-24">Dernières 24 heures <small>une barre par heure</small></h2></div>
+      <div class="barres" role="img" aria-label="Disponibilité heure par heure sur 24 heures">{% for b in barres %}<span class="{{ b.etat }}" title="{{ b.h|dh }} : {{ b.pct|pct(1) if b.pct is not none else 'pas de données' }}"></span>{% endfor %}</div>
+      <div class="legende"><span><i></i>Fonctionnement normal</span><span><i class="partiel"></i>Dégradé</span><span><i class="panne"></i>Indisponible</span><span><i class="vide"></i>Pas de données</span></div>
+    </section>
+
+    <section class="panneau" aria-labelledby="t-courbe">
+      <div class="widget-tete"><h2 id="t-courbe">Temps de réponse</h2>
+        <span class="onglets" role="group" aria-label="Période">{% for p, l in [("24h", "24 h"), ("7j", "7 jours"), ("30j", "30 jours")] %}<a href="?periode={{ p }}" {% if periode == p %}aria-current="true"{% endif %}>{{ l }}</a>{% endfor %}</span></div>
+      {% set c = courbe(courbe_points, debut_courbe, fin_courbe) %}
+      {% if not courbe_points %}<p class="vide-etat">Pas encore de mesure sur cette période.</p>{% else %}
+      <div class="zone-courbe" id="zone-courbe" data-points="{{ courbe_points|tojson|forceescape }}" data-debut="{{ debut_courbe }}" data-fin="{{ fin_courbe }}" data-g="{{ c.gauche }}" data-l="{{ c.largeur }}">
+        <svg class="courbe" viewBox="0 0 {{ c.largeur }} {{ c.hauteur }}" preserveAspectRatio="none" role="img" aria-label="Temps de réponse, pointe à {{ c.max }} millisecondes">
+          <defs><linearGradient id="degrade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#69a7ff" stop-opacity=".32"/><stop offset="1" stop-color="#69a7ff" stop-opacity="0"/></linearGradient></defs>
+          {% for g in c.graduations %}<line class="grille-l" x1="{{ c.gauche }}" x2="{{ c.largeur - 8 }}" y1="{{ g.y }}" y2="{{ g.y }}" vector-effect="non-scaling-stroke"/>{% endfor %}
+          <path d="{{ c.aire }}" fill="url(#degrade)"/>
+          <path d="{{ c.ligne }}" fill="none" stroke="#69a7ff" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+          <line class="repere" id="repere" x1="0" x2="0" y1="10" y2="{{ c.hauteur - 22 }}" visibility="hidden"/>
+        </svg>
+        {% for g in c.graduations %}<span class="axe-y" style="top: {{ (g.y / c.hauteur * 100)|round(2) }}%">{{ g.texte }}</span>{% endfor %}
+        {% for i in range(5) %}{% set t = debut_courbe + (fin_courbe - debut_courbe) * i / 4 %}<span class="axe-x{{ " premier" if i == 0 else (" dernier" if i == 4 else "") }}{{ " impair" if i is odd else "" }}" style="left: {{ ((c.gauche + (c.largeur - c.gauche - 8) * i / 4) / c.largeur * 100)|round(2) }}%">{{ t|int|dh }}</span>{% endfor %}
+        <div class="bulle" id="bulle" hidden></div>
+      </div>
+      <p class="note" style="margin-top:26px">Moyenne par tranche · pointe à {{ c.max }} ms · survolez la courbe pour lire une valeur</p>{% endif %}
+    </section>
+
+    <section class="panneau" aria-labelledby="t-dispo">
+      <div class="widget-tete"><h2 id="t-dispo">Disponibilité</h2></div>
+      <div class="stats">
+        {% for cle, nom in [("24h", "24 heures"), ("7j", "7 jours"), ("30j", "30 jours"), ("90j", "90 jours")] %}
+        {% set v, n = stats[cle] %}
+        <div><p class="libelle">{{ nom }}</p><p class="valeur {% if v is none %}{% elif v < 99 %}orange{% else %}vert{% endif %}">{{ v|pct(3 if v and v < 100 else 2) }}</p>
+          <p class="note">{{ pannes[cle]|length }} panne{{ "s" if pannes[cle]|length > 1 }}, {{ (pannes[cle]|sum(attribute="duree"))|duree }} d’arrêt</p></div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="panneau" aria-labelledby="t-pannes">
+      <div class="widget-tete"><span class="pastille-ico p-rouge">{{ icone("panne") }}</span><h2 id="t-pannes">Historique des pannes <small>90 jours</small></h2></div>
+      {% if not pannes["90j"] %}<p class="vide-etat">{{ icone("ok") }} Aucune panne enregistrée.</p>{% else %}
+      <div class="defile cartes-mobile"><table class="cartes"><thead><tr><th>Début</th><th>Fin</th><th>Durée</th><th>Cause</th></tr></thead>
+      <tbody>{% for p in pannes["90j"][:20] %}<tr><td data-label="Début">{{ p.debut|dh }}</td><td data-label="Fin">{% if p.fin %}{{ p.fin|dh }}{% else %}<span class="badge danger">{{ icone("panne") }}en cours</span>{% endif %}</td><td data-label="Durée">{{ p.duree|duree }}</td><td data-label="Cause" class="doux">{{ p.erreur }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+    </section>
+  </div>
+
+  <div class="pile w-4">
+    <section class="panneau" aria-labelledby="t-certif">
+      <div class="widget-tete"><span class="pastille-ico p-vert">{{ icone("cadenas") }}</span><h2 id="t-certif">Certificat HTTPS</h2></div>
+      {% if s.ssl_expire %}
+        {% set jours = ((s.ssl_expire - now_ts) / 86400)|int %}
+        <div class="certif">{% if jours < 7 %}<span class="badge danger">{{ icone("attention") }}{{ "Expiré" if jours < 0 else "Expire très bientôt" }}</span>{% elif jours < 21 %}<span class="badge attention">{{ icone("attention") }}À renouveler</span>{% else %}<span class="badge ok">{{ icone("ok") }}Valide</span>{% endif %}</div>
+        <p class="valeur {% if jours < 7 %}rouge{% elif jours < 21 %}orange{% endif %}">{{ jours }}<small>jour{{ "s" if jours > 1 }} restant{{ "s" if jours > 1 }}</small></p>
+        <p class="note">jusqu’au {{ s.ssl_expire|date_courte }} · {{ s.url_controle.split("/")[2] if s.url_controle else "" }}</p>
+      {% elif s.url_controle and s.url_controle.startswith("https://") %}<p class="doux">Lecture au prochain contrôle.</p>
+      {% else %}<p class="doux" style="margin:0">Adresse en http (réseau local) : pas de certificat à surveiller.</p>{% endif %}
+    </section>
+
+    <section class="panneau" aria-labelledby="t-trafic">
+      <div class="widget-tete"><span class="pastille-ico p-cyan">{{ icone("activite") }}</span><h2 id="t-trafic">Trafic <small>24 h</small></h2></div>
+      <div class="stats" style="grid-template-columns:1fr 1fr">
+        <div><p class="libelle">Requêtes</p><p class="valeur">{{ trafic.n }}</p></div>
+        <div><p class="libelle">Visiteurs (IP)</p><p class="valeur">{{ trafic.ips }}</p></div>
+        <div><p class="libelle">Erreurs 4xx</p><p class="valeur orange">{{ trafic.e4 }}</p></div>
+        <div><p class="libelle">Refusées</p><p class="valeur rouge">{{ trafic.refus }}</p></div>
+      </div>
+    </section>
+
+    <section class="panneau" aria-labelledby="t-pages">
+      <div class="widget-tete"><h2 id="t-pages">Pages les plus vues</h2></div>
+      {% if not pages_vues %}<p class="doux" style="margin:0">Aucune visite.</p>{% else %}
+      <ul class="liste-simple">{% for p in pages_vues %}<li><span class="mono">{{ p.uri }}</span><span class="doux">{{ p.n }}</span></li>{% endfor %}</ul>{% endif %}
+    </section>
+
+    <section class="panneau" aria-labelledby="t-pays">
+      <div class="widget-tete"><h2 id="t-pays">Pays des visiteurs</h2></div>
+      {% if not pays %}<p class="doux" style="margin:0">Inconnu (visites locales, ou site hors Cloudflare).</p>{% else %}
+      <ul class="liste-simple">{% for p in pays %}<li><span>{{ p.pays|drapeau }} {{ p.pays }}</span><span class="doux">{{ p.ips }} IP</span></li>{% endfor %}</ul>{% endif %}
+    </section>
+
+    <section class="panneau" aria-labelledby="t-al">
+      <div class="widget-tete"><h2 id="t-al">Alertes récentes</h2></div>
+      {% if not alertes %}<p class="doux" style="margin:0">Rien à signaler.</p>{% else %}
+      <ul class="liste-simple">{% for a in alertes %}<li><a class="mono" href="/ip/{{ a.ip }}">{{ a.ip }}</a><span class="etiquette alerte">{{ REGLES[a.type] }}</span></li>{% endfor %}</ul>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block script %}<script>
+(() => {
+  // Info-bulle de la courbe : valeur la plus proche du pointeur.
+  const lierCourbe = () => {
+  const z = document.getElementById("zone-courbe");
+  if (z && !z.dataset.lie) {
+    z.dataset.lie = "1";
+    const pts = JSON.parse(z.dataset.points), debut = +z.dataset.debut, fin = +z.dataset.fin, g = +z.dataset.g, l = +z.dataset.l;
+    const bulle = document.getElementById("bulle"), repere = document.getElementById("repere");
+    const montrer = (clientX) => {
+      const r = z.getBoundingClientRect(), xs = (clientX - r.left) / r.width * l;
+      const t = debut + (xs - g) / (l - g - 8) * (fin - debut);
+      let p = pts[0]; for (const q of pts) if (Math.abs(q[0] - t) < Math.abs(p[0] - t)) p = q;
+      const x = g + (p[0] - debut) / (fin - debut) * (l - g - 8);
+      repere.setAttribute("x1", x); repere.setAttribute("x2", x); repere.setAttribute("visibility", "visible");
+      bulle.hidden = false; bulle.style.left = (x / l * 100) + "%";
+      bulle.textContent = new Date(p[0] * 1000).toLocaleString("fr-FR", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}) + " · " + Math.round(p[1]) + " ms";
+    };
+    z.addEventListener("pointermove", e => montrer(e.clientX));
+    z.addEventListener("pointerleave", () => { bulle.hidden = true; repere.setAttribute("visibility", "hidden"); });
+  }
+  };
+  lierCourbe();
+  setInterval(() => rafraichirPage().then(lierCourbe), 60000);
+})();
+</script>{% endblock %}

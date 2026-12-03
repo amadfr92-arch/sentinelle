@@ -1,0 +1,4 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+<div class="widget-tete"><span class="pastille-ico p-cyan">{{ icone("cadenas") }}</span><h2>Dernières connexions</h2><a class="lien-tete" href="/securite">{{ icone("suivant") }}<span class="visuellement-cache">Connexion et 2FA</span></a></div>
+{% if not connexions_recentes %}<p class="vide-etat">Aucune connexion enregistrée.</p>{% else %}
+<ul class="liste-simple">{% for c in connexions_recentes %}<li><span>{% if c.ok %}<span class="point" aria-hidden="true"></span>{% else %}<span class="point danger" aria-hidden="true"></span>{% endif %} {{ c.machine }} · <span class="mono">{{ c.compte }}</span></span><span class="doux">{{ c.ip or "—" }} · {{ c.t|quand }}</span></li>{% endfor %}</ul>{% endif %}

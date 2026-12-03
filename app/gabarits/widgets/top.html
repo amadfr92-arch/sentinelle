@@ -1,0 +1,7 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+<div class="widget-tete"><span class="pastille-ico p-violet">{{ icone("journal") }}</span><h2>Adresses les plus actives <small>24 h</small></h2></div>
+{% if not top %}<p class="vide-etat">Aucune requête reçue.</p>{% else %}
+<div class="defile cartes-mobile apercu-court"><table class="cartes">
+  <thead><tr><th>IP</th><th>Pays</th><th class="nb">Requêtes</th><th class="nb">Erreurs</th></tr></thead>
+  <tbody>{% for t in top[:8] %}<tr {% if t.ip in bloquees %}class="bloquee"{% endif %}><td data-label="IP" class="ip"><a href="/ip/{{ t.ip }}">{{ t.ip }}</a>{% if t.ip in bloquees %} <span class="badge danger">bloquée</span>{% endif %}</td><td data-label="Pays">{{ t.pays|drapeau }} {{ t.pays or "—" }}</td><td data-label="Requêtes" class="nb">{{ t.n }}</td><td data-label="Erreurs 4xx" class="nb s4">{{ t.e4 or 0 }}</td></tr>{% endfor %}</tbody>
+</table></div>{% endif %}

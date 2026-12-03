@@ -1,0 +1,9 @@
+[Unit]
+Description=Sentinelle : mise à jour du pare-feu toutes les 5 minutes
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

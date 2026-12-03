@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block titre %}Vue d’ensemble{% endblock %}
+{% block contenu %}
+<div class="entete">
+  <div><h1>Vue d’ensemble</h1><p class="sous">Vos sites en direct · dernières 24 heures · mise à jour automatique chaque minute</p></div>
+  <a class="bouton discret" href="/sites">Gérer les sites</a>
+</div>
+
+<div class="grille g4" style="margin-bottom:16px">
+  <div class="carte tuile"><p class="libelle">Sites en ligne</p><p class="valeur {% if resume.en_panne %}orange{% else %}vert{% endif %}">{{ resume.en_ligne }} / {{ sites|length }}</p><p class="note">{% if resume.en_panne %}<span class="rouge">{{ resume.en_panne }} en panne</span>{% else %}tout fonctionne{% endif %}</p></div>
+  <div class="carte tuile"><p class="libelle">Requêtes</p><p class="valeur">{{ resume.requetes }}</p><p class="note">sur 24 heures, tous sites</p></div>
+  <div class="carte tuile"><p class="libelle">Alertes en attente</p><p class="valeur {% if nb_alertes %}orange{% endif %}">{{ nb_alertes }}</p><p class="note"><a href="/alertes">voir les alertes</a></p></div>
+  <div class="carte tuile"><p class="libelle">Adresses bloquées</p><p class="valeur {% if resume.bloquees %}rouge{% endif %}">{{ resume.bloquees }}</p><p class="note"><a href="/liste-noire">liste noire</a></p></div>
+</div>
+
+<div class="carte" style="margin-bottom:16px">
+  <h2>Sites <small>disponibilité sur 24 h · temps de réponse · trafic</small></h2>
+  {% if not sites %}<p class="vide-etat">Aucun site. <a href="/sites">Ajouter un site</a>.</p>{% endif %}
+  <div class="moniteurs">
+  {% for s in sites %}
+    {% set st = s.etat.statut %}
+    <a class="moniteur" href="/site/{{ s.id }}">
+      <span class="nom"><span class="point {{ st if st != 'ok' else '' }}" aria-hidden="true"></span>
+        <span><strong>{{ s.nom }}</strong><span>{% if st == "panne" %}<span class="rouge">En panne depuis {{ (now_ts - s.etat.depuis)|duree }}</span>{% elif st == "inconnu" %}{% if s.url_controle %}Premier contrôle en cours…{% else %}Pas de surveillance (adresse à renseigner){% endif %}{% else %}{{ s.url_controle }}{% endif %}</span></span></span>
+      <span class="barres-cellule">{% if s.url_controle %}<span class="barres petites" role="img" aria-label="Disponibilité heure par heure sur 24 heures">{% for b in s.barres %}<span class="{{ b.etat }}" title="{{ b.h|dh }} : {{ b.pct|pct(1) if b.pct is not none else 'pas de données' }}"></span>{% endfor %}</span>{% else %}<span class="doux">—</span>{% endif %}</span>
+      <span class="chiffre {% if s.dispo24 is not none and s.dispo24 < 99 %}orange{% elif s.dispo24 is not none %}vert{% endif %}">{{ s.dispo24|pct(1) }}<small>dispo.</small></span>
+      <span class="chiffre temps">{% if s.etat.dernier and s.etat.dernier.duree_ms %}{{ s.etat.dernier.duree_ms }} ms{% else %}—{% endif %}<small>réponse</small></span>
+      <span class="chiffre trafic">{{ s.n }}<small>requêtes · {{ s.refus }} refusées</small></span>
+      <span class="fleche" aria-hidden="true">›</span>
+    </a>
+  {% endfor %}
+  </div>
+</div>
+
+<div class="grille g2">
+  <div class="carte">
+    <h2>Alertes en attente <small><a href="/alertes">tout voir</a></small></h2>
+    {% if not alertes %}<p class="vide-etat">Rien à signaler.</p>{% else %}
+    <div class="defile"><table>
+      <thead><tr><th>IP</th><th>Site</th><th>Règle</th><th>Quand</th></tr></thead>
+      <tbody>{% for a in alertes %}<tr><td class="ip"><a href="/ip/{{ a.ip }}">{{ a.ip }}</a></td><td>{{ a.site_nom }}</td><td><span class="etiquette alerte">{{ REGLES[a.type] }}</span></td><td class="doux">{{ a.derniere|quand }}</td></tr>{% endfor %}</tbody>
+    </table></div>{% endif %}
+  </div>
+  <div class="carte">
+    <h2>Adresses les plus actives <small>24 h</small></h2>
+    {% if not top %}<p class="vide-etat">Aucune requête reçue.</p>{% else %}
+    <div class="defile"><table>
+      <thead><tr><th>IP</th><th>Pays</th><th class="nb">Requêtes</th><th class="nb">Erreurs</th><th></th></tr></thead>
+      <tbody>{% for t in top %}<tr {% if t.ip in bloquees %}class="bloquee"{% endif %}><td class="ip"><a href="/ip/{{ t.ip }}">{{ t.ip }}</a></td><td>{{ t.pays|drapeau }} {{ t.pays or "" }}</td><td class="nb">{{ t.n }}</td><td class="nb s4">{{ t.e4 or 0 }}</td><td>{% if t.ip in bloquees %}<span class="etiquette rouge">bloquée</span>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>{% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block script %}<script>setTimeout(() => location.reload(), 60000);</script>{% endblock %}

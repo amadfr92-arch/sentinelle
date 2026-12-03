@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone %}
+{% block titre %}{{ s.nom }}{% endblock %}
+{% block contenu %}
+{% set st = etat.statut %}
+<a class="retour" href="/">{{ icone("retour")|safe }} Vue d’ensemble</a>
+
+<div class="tete-site">
+  <div class="rond {{ st if st != 'ok' else '' }}" aria-hidden="true"><span>{{ icone("bas" if st == "panne" else "haut") }}</span></div>
+  <div style="flex:1;min-width:220px">
+    <h1>{{ s.nom }}</h1>
+    <p>{% if s.url_controle %}Surveillance HTTP de <a href="{{ s.url_controle }}" target="_blank" rel="noopener">{{ s.url_controle }}</a>{% else %}Aucune adresse surveillée : <a href="/sites">renseignez-la</a>{% endif %}</p>
+    <div class="etiquettes"><span class="etiquette">{{ s.cle }}</span>{% if s.ip_source %}<span class="etiquette">serveur {{ s.ip_source }}</span>{% endif %}{% if s.chemin_connexion %}<span class="etiquette">connexion {{ s.chemin_connexion }}</span>{% endif %}</div>
+  </div>
+  <div class="actions"><a class="bouton discret" href="/journal?site={{ s.id }}">Journal</a><a class="bouton discret" href="/sites">Réglages</a></div>
+</div>
+
+<div class="grille site-grille">
+  <div class="pile">
+    <div class="grille g3">
+      <div class="carte"><p class="libelle">Statut actuel</p>
+        {% if st == "ok" %}<p class="valeur vert">En ligne</p><p class="note">depuis {{ (now_ts - etat.depuis)|duree if etat.depuis else "le début de la surveillance" }}</p>
+        {% elif st == "panne" %}<p class="valeur rouge">En panne</p><p class="note">depuis {{ (now_ts - etat.depuis)|duree }} · {{ etat.dernier.erreur }}</p>
+        {% elif st == "hoquet" %}<p class="valeur orange">Contrôle raté</p><p class="note">{{ etat.dernier.erreur }} · à confirmer au prochain contrôle</p>
+        {% else %}<p class="valeur" style="color:var(--doux)">Inconnu</p><p class="note">pas encore de contrôle</p>{% endif %}</div>
+      <div class="carte"><p class="libelle">Dernier contrôle</p>
+        <p class="valeur">{{ etat.dernier.t|quand if etat.dernier else "—" }}</p>
+        <p class="note">toutes les minutes{% if etat.dernier and etat.dernier.duree_ms %} · {{ etat.dernier.duree_ms }} ms{% endif %}{% if etat.dernier and etat.dernier.code %} · HTTP {{ etat.dernier.code }}{% endif %}</p></div>
+      <div class="carte"><p class="libelle" style="display:flex;justify-content:space-between">Dernières 24 h <span class="{% if (stats['24h'][0] or 100) < 99 %}orange{% else %}vert{% endif %}">{{ stats["24h"][0]|pct(1) }}</span></p>
+        <div class="barres" role="img" aria-label="Disponibilité heure par heure">{% for b in barres %}<span class="{{ b.etat }}" title="{{ b.h|dh }} : {{ b.pct|pct(1) if b.pct is not none else 'pas de données' }}"></span>{% endfor %}</div>
+        <p class="note">{{ pannes["24h"]|length }} panne{{ "s" if pannes["24h"]|length > 1 }}, {{ (pannes["24h"]|sum(attribute="duree"))|duree }} d’arrêt</p></div>
+    </div>
+
+    <div class="carte">
+      <h2>Disponibilité</h2>
+      <div class="stats">
+        {% for cle, nom in [("24h", "24 heures"), ("7j", "7 jours"), ("30j", "30 jours"), ("90j", "90 jours")] %}
+        {% set v, n = stats[cle] %}
+        <div><p class="libelle">{{ nom }}</p><p class="valeur {% if v is none %}{% elif v < 99 %}orange{% else %}vert{% endif %}">{{ v|pct(3 if v and v < 100 else 2) }}</p>
+          <p class="note">{{ pannes[cle]|length }} panne{{ "s" if pannes[cle]|length > 1 }}, {{ (pannes[cle]|sum(attribute="duree"))|duree }} d’arrêt</p></div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="carte">
+      <h2>Temps de réponse
+        <span class="onglets" role="group" aria-label="Période">{% for p, l in [("24h", "24 h"), ("7j", "7 jours"), ("30j", "30 jours")] %}<a href="?periode={{ p }}" {% if periode == p %}aria-current="true"{% endif %}>{{ l }}</a>{% endfor %}</span></h2>
+      {% set c = courbe(courbe_points, debut_courbe, fin_courbe) %}
+      {% if not courbe_points %}<p class="vide-etat">Pas encore de mesure sur cette période.</p>{% else %}
+      <svg class="courbe" viewBox="0 0 {{ c.largeur }} {{ c.hauteur }}" preserveAspectRatio="none" role="img" aria-label="Temps de réponse, maximum {{ c.max }} millisecondes">
+        <defs><linearGradient id="degrade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3bd671" stop-opacity=".28"/><stop offset="1" stop-color="#3bd671" stop-opacity="0"/></linearGradient></defs>
+        {% for g in c.graduations %}<line class="grille-l" x1="{{ c.gauche }}" x2="{{ c.largeur - 8 }}" y1="{{ g.y }}" y2="{{ g.y }}"/><text x="0" y="{{ g.y + 4 }}">{{ g.texte }}</text>{% endfor %}
+        <path d="{{ c.aire }}" fill="url(#degrade)"/>
+        <path d="{{ c.ligne }}" fill="none" stroke="#3bd671" stroke-width="1.8" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <p class="note">Moyenne par tranche · pointe à {{ c.max }} ms</p>{% endif %}
+    </div>
+
+    <div class="carte">
+      <h2>Pannes <small>90 jours</small></h2>
+      {% if not pannes["90j"] %}<p class="vide-etat">Aucune panne enregistrée.</p>{% else %}
+      <div class="defile"><table><thead><tr><th>Début</th><th>Fin</th><th>Durée</th><th>Cause</th></tr></thead>
+      <tbody>{% for p in pannes["90j"][:20] %}<tr><td>{{ p.debut|dh }}</td><td>{% if p.fin %}{{ p.fin|dh }}{% else %}<span class="etiquette rouge">en cours</span>{% endif %}</td><td>{{ p.duree|duree }}</td><td class="doux">{{ p.erreur }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+    </div>
+  </div>
+
+  <div class="pile">
+    <div class="carte">
+      <h2>Certificat HTTPS</h2>
+      {% if s.ssl_expire %}
+        {% set jours = ((s.ssl_expire - now_ts) / 86400)|int %}
+        <p class="libelle">Valide jusqu’au</p>
+        <p class="valeur {% if jours < 7 %}rouge{% elif jours < 21 %}orange{% endif %}" style="display:flex;align-items:center;gap:8px"><span style="width:18px;display:inline-flex">{{ icone("cadenas") }}</span>{{ s.ssl_expire|date_courte }}</p>
+        <p class="note">dans {{ jours }} jour{{ "s" if jours > 1 }}</p>
+      {% elif s.url_controle and s.url_controle.startswith("https://") %}<p class="doux">Lecture au prochain contrôle.</p>
+      {% else %}<p class="doux">Adresse en http (réseau local) : pas de certificat à surveiller.</p>{% endif %}
+    </div>
+
+    <div class="carte">
+      <h2>Trafic <small>24 h</small></h2>
+      <div class="grille g2" style="gap:14px">
+        <div><p class="libelle">Requêtes</p><p class="valeur">{{ trafic.n }}</p></div>
+        <div><p class="libelle">Visiteurs (IP)</p><p class="valeur">{{ trafic.ips }}</p></div>
+        <div><p class="libelle">Erreurs 4xx</p><p class="valeur orange">{{ trafic.e4 }}</p></div>
+        <div><p class="libelle">Refusées</p><p class="valeur rouge">{{ trafic.refus }}</p></div>
+      </div>
+    </div>
+
+    <div class="carte">
+      <h2>Pages les plus vues</h2>
+      {% if not pages_vues %}<p class="doux">Aucune visite.</p>{% else %}
+      <ul class="liste-simple">{% for p in pages_vues %}<li><span class="mono">{{ p.uri }}</span><span class="doux">{{ p.n }}</span></li>{% endfor %}</ul>{% endif %}
+    </div>
+
+    <div class="carte">
+      <h2>Pays des visiteurs</h2>
+      {% if not pays %}<p class="doux">Inconnu (visites locales, ou site hors Cloudflare).</p>{% else %}
+      <ul class="liste-simple">{% for p in pays %}<li><span>{{ p.pays|drapeau }} {{ p.pays }}</span><span class="doux">{{ p.ips }} IP</span></li>{% endfor %}</ul>{% endif %}
+    </div>
+
+    <div class="carte">
+      <h2>Alertes récentes</h2>
+      {% if not alertes %}<p class="doux">Rien à signaler.</p>{% else %}
+      <ul class="liste-simple">{% for a in alertes %}<li><a class="mono" href="/ip/{{ a.ip }}">{{ a.ip }}</a><span class="etiquette alerte">{{ REGLES[a.type] }}</span></li>{% endfor %}</ul>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block script %}<script>setTimeout(() => location.reload(), 60000);</script>{% endblock %}

@@ -1,0 +1,8 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+{% from "_graphiques.html" import pixels, cadran, courbe_aire, petales %}
+<a class="widget-lien" href="/alertes" aria-label="Alertes en attente">
+  <div class="vive-tete"><span class="vive-ico">{{ icone("alertes") }}</span><span>Alertes en attente</span></div>
+  <p class="vive-valeur">{{ nb_alertes }}</p>
+  <span class="vive-pastille">{% if resume.importantes %}{{ icone("attention") }} {{ resume.importantes }} importante{{ "s" if resume.importantes > 1 }}{% else %}rien d’important{% endif %}</span>
+  {{ pixels(series.alertes, 7, "Alertes par heure sur 24 heures") }}
+</a>

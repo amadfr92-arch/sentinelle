@@ -1,0 +1,9 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+{% from "_graphiques.html" import pixels, cadran, courbe_aire, petales %}
+<div class="widget-tete"><h2>Trafic sur 24 heures</h2>
+  <span class="legende-courbe"><i class="l-auj"></i>Aujourd’hui <i class="l-hier"></i>Hier</span></div>
+<div class="chiffres-courbe">
+  <div><span class="badge-vert">↗ {{ series.trafic|sum|int }}</span><p class="grand-chiffre">{{ series.trafic|sum|int }}</p><span class="note">requêtes</span></div>
+  <div><span class="badge-violet">{{ "↗" if series.alertes|sum > 0 else "·" }} {{ series.alertes|sum|int }}</span><p class="grand-chiffre">{{ resume.blocages_jour }}</p><span class="note">IP bloquées</span></div>
+</div>
+{{ courbe_aire(series.trafic, series.trafic_hier, "Requêtes par heure, aujourd’hui et hier", " req.") }}

@@ -1,0 +1,7 @@
+[Unit]
+Description=Agent Sentinelle (liste noire Nginx)
+After=network-online.target nginx.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/sentinelle-agent

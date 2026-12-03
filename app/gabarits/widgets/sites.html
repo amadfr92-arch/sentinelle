@@ -1,0 +1,17 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+<div class="widget-tete"><span class="pastille-ico p-bleu">{{ icone("sites") }}</span><h2>Sites web</h2><a class="lien-tete" href="/sites">Tous {{ icone("suivant") }}</a></div>
+{% if not sites %}<p class="vide-etat">Aucun site. <a href="/sites">Ajouter un site</a>.</p>{% endif %}
+<ul class="liste">
+{% for s in sites %}{% set st = s.etat.statut %}
+  <li><a href="/site/{{ s.id }}">
+    <span class="point {{ st }}" aria-hidden="true"></span>
+    <span class="principal-ligne"><strong>{{ s.nom }}</strong>
+      <span>{% if st == "panne" %}<span class="rouge">En panne depuis {{ (now_ts - s.etat.depuis)|duree }}</span>{% elif st == "inconnu" %}{{ "Premier contrôle en cours" if s.url_controle else "Adresse à renseigner" }}{% else %}{{ s.url_controle }}{% endif %}</span></span>
+    <span class="chiffres">
+      <span>{% if s.etat.dernier and s.etat.dernier.duree_ms %}{{ s.etat.dernier.duree_ms }} ms{% else %}—{% endif %}<small>réponse</small></span>
+      <span class="{% if s.dispo24 is not none and s.dispo24 < 99 %}orange{% endif %}">{{ s.dispo24|pct(1) }}<small>24 h</small></span>
+    </span>
+    <span class="fleche">{{ icone("suivant") }}</span>
+  </a></li>
+{% endfor %}
+</ul>

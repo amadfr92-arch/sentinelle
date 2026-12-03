@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone, etat_site %}
+{% block titre %}Sites{% endblock %}
+{% block contenu %}
+{% set en_ligne = sites|selectattr("etat.statut", "equalto", "ok")|list|length %}
+{% set en_panne = sites|selectattr("etat.statut", "equalto", "panne")|list|length %}
+<div class="entete">
+  <div><h1>Sites</h1><p class="sous">{{ sites|length }} site{{ "s" if sites|length > 1 }} surveillé{{ "s" if sites|length > 1 }} · {{ en_ligne }} en ligne{% if en_panne %} · <span class="rouge">{{ en_panne }} en panne</span>{% endif %}</p></div>
+  <div class="actions"><a class="bouton" href="#ajouter">{{ icone("plus") }}Ajouter un site</a></div>
+</div>
+{% if erreur %}<div class="boite rouge" role="alert">{{ erreur }}</div>{% endif %}
+
+{% if nouveau %}
+<div class="boite vert">
+  <strong>{% if nouveau.renouvele %}Nouveau jeton pour « {{ nouveau.cle }} ».{% else %}Site « {{ nouveau.cle }} » ajouté.{% endif %}</strong>
+  Le jeton n’est affiché <strong>qu’une fois</strong>. Sur le serveur du site (en root) :
+  <p class="doux" style="margin:12px 0 0">1. Configuration de l’agent :</p>
+  <pre>cat &gt; /etc/sentinelle-agent.conf &lt;&lt;'FIN'
+SENTINELLE_URL=http://{{ nouveau.hote }}
+SENTINELLE_CLE={{ nouveau.cle }}
+SENTINELLE_JETON={{ nouveau.jeton }}
+FIN
+chmod 600 /etc/sentinelle-agent.conf</pre>
+  {% if not nouveau.renouvele %}
+  <p class="doux" style="margin:12px 0 0">2. Nginx (fichier <code>/etc/nginx/conf.d/sentinelle.conf</code>) et liste noire vide :</p>
+  <pre>mkdir -p /etc/nginx/sentinelle &amp;&amp; touch /etc/nginx/sentinelle/liste-noire.conf
+cat &gt; /etc/nginx/conf.d/sentinelle.conf &lt;&lt;'FIN'
+log_format sentinelle escape=json '{"t":"$time_iso8601","ip":"$remote_addr","m":"$request_method","u":"$request_uri","s":$status,"b":$body_bytes_sent,"r":"$http_referer","ua":"$http_user_agent","h":"$host","rt":$request_time,"pays":"$http_cf_ipcountry"}';
+access_log syslog:server={{ nouveau.hote.split(":")[0] }}:5514,facility=local7,tag={{ nouveau.cle }},severity=info,nohostname sentinelle;
+include /etc/nginx/sentinelle/liste-noire.conf;
+FIN
+nginx -t &amp;&amp; systemctl reload nginx</pre>
+  <p class="doux" style="margin:12px 0 0">3. L’agent (fichiers du dossier <code>agent/</code> de Sentinelle) :</p>
+  <pre>install -m 755 sentinelle-agent.sh /usr/local/sbin/sentinelle-agent
+install -m 644 sentinelle-agent.service sentinelle-agent.timer /etc/systemd/system/
+systemctl daemon-reload &amp;&amp; systemctl enable --now sentinelle-agent.timer</pre>
+  <p class="doux">Si le site est derrière un tunnel Cloudflare, Nginx doit aussi lire la vraie IP des visiteurs (<code>real_ip_header CF-Connecting-IP</code>, voir le README).</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="tuiles espace">
+{% for s in sites %}{% set st = s.etat.statut %}
+  <a class="panneau tuile tuile-site {{ st }}" href="/site/{{ s.id }}">
+    <div class="widget-tete" style="margin-bottom:4px"><span class="pastille-ico {{ 'p-vert' if st == 'ok' else ('p-rouge' if st == 'panne' else ('p-orange' if st == 'hoquet' else 'p-gris')) }}">{{ icone("sites") }}</span>
+      <div style="flex:1;min-width:0"><h2>{{ s.nom }}</h2><p class="domaine">{{ s.url_controle or "Adresse à renseigner" }}</p></div></div>
+    <div class="mesures">
+      <div><strong class="{% if s.dispo24 is not none and s.dispo24 < 99 %}orange{% endif %}">{{ s.dispo24|pct(2) }}</strong><span>disponibilité 24 h</span></div>
+      <div><strong>{% if s.etat.dernier and s.etat.dernier.duree_ms %}{{ s.etat.dernier.duree_ms }} ms{% else %}—{% endif %}</strong><span>temps de réponse</span></div>
+    </div>
+    <div class="ligne-info" style="justify-content:space-between;align-items:center;margin:0">{{ etat_site(st) }}<span>vérifié {{ s.etat.dernier.t|quand if s.etat.dernier else "jamais" }}</span></div>
+  </a>
+{% else %}
+  <div class="panneau"><p class="vide-etat">Aucun site pour l’instant : ajoutez-en un ci-dessous.</p></div>
+{% endfor %}
+</div>
+
+<section class="panneau espace" aria-labelledby="t-reglages">
+<div class="widget-tete"><span class="pastille-ico p-gris">{{ icone("reglages") }}</span><h2 id="t-reglages">Réglages des sites</h2></div>
+{% for s in sites %}
+<form class="ligne" method="post" action="/sites/{{ s.id }}/modifier" style="padding:16px 0;border-top:1px solid var(--bord)" aria-label="Réglages de {{ s.nom }}">
+  <label class="champ">Nom<input name="nom" value="{{ s.nom }}" required maxlength="80"></label>
+  <label class="champ">Identifiant<input class="mono" value="{{ s.cle }}" disabled size="10"></label>
+  <label class="champ large">Adresse surveillée (chaque minute)<input name="url_controle" value="{{ s.url_controle or '' }}" placeholder="https://mon-site.fr/"></label>
+  <label class="champ">IP du serveur<input class="mono" name="ip_source" value="{{ s.ip_source or '' }}" size="13" placeholder="192.168.1.20"></label>
+  <label class="champ">Page de connexion<input class="mono" name="chemin_connexion" value="{{ s.chemin_connexion or '' }}" size="12" placeholder="/atelier-rf"></label>
+  <div class="actions">
+    <button type="submit">Enregistrer</button>
+    <a class="bouton discret" href="/site/{{ s.id }}">Ouvrir</a>
+    <button class="discret" type="submit" formaction="/sites/{{ s.id }}/jeton" onclick="return confirm('Créer un nouveau jeton ? L’ancien ne fonctionnera plus : il faudra mettre à jour /etc/sentinelle-agent.conf sur le site.')">Nouveau jeton</button>
+    <button class="discret" type="submit" formaction="/sites/{{ s.id }}/supprimer" onclick="return confirm('Supprimer ce site et tout son journal ?')">Supprimer</button>
+  </div>
+  <p class="note" style="width:100%;margin:0">journal reçu {{ s.dernier_journal|quand }} · agent synchronisé {{ s.derniere_synchro|quand }}</p>
+</form>
+{% endfor %}
+</section>
+
+<section class="panneau" id="ajouter" aria-labelledby="t-ajout">
+<div class="widget-tete"><span class="pastille-ico p-bleu">{{ icone("plus") }}</span><h2 id="t-ajout">Ajouter un site</h2></div>
+<form class="ligne" method="post" action="/sites">
+  <label class="champ">Nom<input name="nom" required maxlength="80" placeholder="Portfolio"></label>
+  <label class="champ">Identifiant<input class="mono" name="cle" required pattern="[a-z0-9][a-z0-9_\-]{1,30}" placeholder="portfolio" size="12"></label>
+  <label class="champ large">Adresse surveillée<input name="url_controle" placeholder="https://mon-site.fr/"></label>
+  <label class="champ">IP du serveur<input class="mono" name="ip_source" size="13" placeholder="192.168.1.8"></label>
+  <label class="champ">Page de connexion<input class="mono" name="chemin_connexion" size="12" placeholder="/admin"></label>
+  <button type="submit">{{ icone("plus") }}Ajouter</button>
+</form>
+<p class="note">L’IP du serveur sert de contrôle : les journaux venant d’une autre adresse sont ignorés. L’adresse surveillée peut être publique (https://…) ou locale (http://192.168.1.x/).</p>
+</section>
+{% endblock %}

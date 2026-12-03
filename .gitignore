@@ -1,0 +1,14 @@
+# Environnement Python et caches
+.venv/
+__pycache__/
+.pytest_cache/
+# Secrets et fichiers locaux (mots de passe, accès) : jamais dans Git
+.cache/
+.env
+*.env
+# Bases de données (données réelles)
+*.sqlite3
+*.sqlite3-*
+*.db
+# Verrou entre conversations Claude
+.occupe

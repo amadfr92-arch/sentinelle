@@ -1,0 +1,8 @@
+[Unit]
+Description=Sentinelle : contrôle d'intégrité des fichiers sensibles
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/sentinelle-integrite
+Nice=15
+IOSchedulingClass=idle

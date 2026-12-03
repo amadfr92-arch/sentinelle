@@ -1,0 +1,12 @@
+[Unit]
+Description=Sentinelle : relais des connexions (SSH, Proxmox) vers Sentinelle
+After=network-online.target systemd-journald.service
+
+[Service]
+ExecStart=/usr/local/sbin/sentinelle-relais-connexions
+Restart=always
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone %}
+{% block titre %}Vue d’ensemble{% endblock %}
+{% block contenu %}
+<div class="entete entete-bureau">
+  <div>
+    <h1 class="salut" data-salut>Bonjour, Roger</h1>
+    <div class="pilules-info">
+      <span class="pilule-blanche">{{ icone("horloge") }} Rapport de la semaine dimanche 7 h</span>
+      <a class="pilule-noire" href="/securite#audit">Voir l’audit</a>
+    </div>
+    <p class="cette-nuit" data-rafraichir="cette-nuit"><span class="point" aria-hidden="true"></span> Dernières 24 h : {{ resume.requetes }} requêtes · {{ resume.blocages_jour }} blocage{{ "s" if resume.blocages_jour > 1 }} · {% if resume.en_panne %}<span class="rouge">{{ resume.en_panne }} site{{ "s" if resume.en_panne > 1 }} en panne</span>{% else %}tous les sites répondent{% endif %}</p>
+  </div>
+  <div class="actions barre-edition">
+    <button class="discret" type="button" data-edition="personnaliser" hidden>{{ icone("reglages") }}Apparence</button>
+    <button class="discret" type="button" data-edition="ajouter" hidden>{{ icone("plus") }}Ajouter</button>
+    <button class="discret" type="button" data-edition="basculer" aria-pressed="false">{{ icone("vue") }}<span>Modifier</span></button>
+  </div>
+</div>
+
+{# Tous les widgets connus sont rendus ; la disposition (ordre, taille, visibles) est appliquée par le script selon le format. #}
+<div class="bureau bureau-widgets" id="bureau">
+  {% for w in dispositions.bureau %}{% set nom, _, tailles = catalogue[w.id] %}
+  <section class="panneau widget w-{{ w.id }} t-{{ w.taille }}" data-id="{{ w.id }}" data-tailles="{{ tailles|join(',') }}" aria-label="{{ nom }}">
+    <div class="widget-edition" aria-hidden="true">
+      <button type="button" class="w-retirer" data-action="retirer" aria-label="Retirer {{ nom }}" tabindex="-1">−</button>
+      <button type="button" class="w-taille" data-action="taille" aria-label="Changer la taille de {{ nom }}" tabindex="-1">{{ w.taille|upper }}</button>
+    </div>
+    {% if w.id == "serveur" %}{% include "widgets/" ~ w.id ~ ".html" %}{% else %}<div class="widget-contenu" data-rafraichir="w-{{ w.id }}">{% include "widgets/" ~ w.id ~ ".html" %}</div>{% endif %}
+  </section>
+  {% endfor %}
+  {% for id, (nom, taille, tailles) in catalogue.items() if id not in dispositions.bureau|map(attribute="id") %}
+  <section class="panneau widget w-{{ id }} t-{{ taille }}" data-id="{{ id }}" data-tailles="{{ tailles|join(',') }}" aria-label="{{ nom }}" hidden>
+    <div class="widget-edition" aria-hidden="true">
+      <button type="button" class="w-retirer" data-action="retirer" aria-label="Retirer {{ nom }}" tabindex="-1">−</button>
+      <button type="button" class="w-taille" data-action="taille" aria-label="Changer la taille de {{ nom }}" tabindex="-1">{{ taille|upper }}</button>
+    </div>
+    {% if id == "serveur" %}{% include "widgets/" ~ id ~ ".html" %}{% else %}<div class="widget-contenu" data-rafraichir="w-{{ id }}">{% include "widgets/" ~ id ~ ".html" %}</div>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+<p class="note astuce-edition" hidden>Glissez un widget pour le déplacer · « S M L XL » change sa taille · « − » le retire. Votre disposition est gardée séparément pour l’ordinateur et le téléphone.</p>
+
+{# Feuille « Ajouter un widget » #}
+<dialog class="feuille" id="feuille-ajouter" aria-labelledby="t-ajouter">
+  <div class="feuille-tete"><h2 id="t-ajouter">Ajouter un widget</h2><button class="bouton-icone" type="button" data-fermer>{{ icone("fermer") }}<span class="visuellement-cache">Fermer</span></button></div>
+  <ul class="galerie-widgets" id="galerie"></ul>
+  <p class="note" id="galerie-vide" hidden>Tous les widgets sont déjà sur le bureau.</p>
+</dialog>
+
+{# Feuille « Apparence » #}
+<dialog class="feuille" id="feuille-apparence" aria-labelledby="t-apparence">
+  <div class="feuille-tete"><h2 id="t-apparence">Apparence</h2><button class="bouton-icone" type="button" data-fermer>{{ icone("fermer") }}<span class="visuellement-cache">Fermer</span></button></div>
+  <form id="form-apparence">
+    <fieldset><legend>Thème</legend>
+      <div class="onglets">{% for cle, nom in themes.items() %}<label class="onglet-radio"><input type="radio" name="theme" value="{{ cle }}" {% if apparence.theme == cle %}checked{% endif %}><span>{{ nom }}</span></label>{% endfor %}</div>
+    </fieldset>
+    <fieldset><legend>Fond d’écran (thème sombre)</legend>
+      <div class="choix-fonds">
+        {% for cle, nom in fonds.items() %}<label class="choix-fond fond-{{ cle }}"><input type="radio" name="fond" value="{{ cle }}" {% if apparence.fond == cle %}checked{% endif %}><span>{{ nom }}</span></label>{% endfor %}
+        <label class="choix-fond fond-perso" {% if apparence.image %}style="background-image:url('/fond/{{ apparence.image }}')"{% endif %}><input type="radio" name="fond" value="image" {% if apparence.fond == "image" %}checked{% endif %} {% if not apparence.image %}disabled{% endif %}><span>Ma photo</span></label>
+      </div>
+      <label class="bouton discret petit fichier-fond">{{ icone("plus") }}Choisir une photo…<input type="file" accept="image/jpeg,image/png,image/webp" id="fichier-fond" hidden></label>
+      <p class="note" id="fond-etat"></p>
+    </fieldset>
+    <fieldset><legend>Couleur d’accent</legend>
+      <div class="choix-accents">{% for cle, c in accents.items() %}<label class="choix-accent" style="--c: {{ c }}" title="{{ cle }}"><input type="radio" name="accent" value="{{ cle }}" {% if apparence.accent == cle %}checked{% endif %}><span class="visuellement-cache">{{ cle }}</span></label>{% endfor %}</div>
+    </fieldset>
+    <fieldset><legend>Effet verre</legend>
+      <div class="onglets">{% for cle in flous %}<label class="onglet-radio"><input type="radio" name="flou" value="{{ cle }}" {% if apparence.flou == cle %}checked{% endif %}><span>{{ {"leger": "Léger", "normal": "Normal", "fort": "Fort"}[cle] }}</span></label>{% endfor %}</div>
+    </fieldset>
+  </form>
+  <form method="post" action="/interface/reinitialiser" onsubmit="return confirm('Revenir à la disposition et à l’apparence d’origine ?')"><button class="discret petit" type="submit">Tout remettre par défaut</button></form>
+</dialog>
+<script type="application/json" id="dispositions">{{ dispositions|tojson }}</script>
+<script type="application/json" id="catalogue">{{ catalogue|tojson }}</script>
+{% endblock %}
+{% block script %}<script>
+(() => {
+  const bureau = document.getElementById("bureau");
+  const dispos = JSON.parse(document.getElementById("dispositions").textContent);
+  const catalogue = JSON.parse(document.getElementById("catalogue").textContent);
+  const format = () => (matchMedia("(max-width: 768px)").matches ? "mobile" : "bureau");
+  const widgets = () => [...bureau.querySelectorAll(".widget")];
+  const parId = (id) => bureau.querySelector(`.widget[data-id="${id}"]`);
+  const TAILLES = ["s", "m", "l", "xl"];
+
+  // Applique la disposition du format courant : ordre (dans le DOM), taille, visibilité.
+  const appliquer = () => {
+    const d = dispos[format()] || [];
+    const vus = new Set(d.map((w) => w.id));
+    d.forEach((w) => { const el = parId(w.id); if (!el) return; el.hidden = false; poserTaille(el, w.taille); bureau.appendChild(el); });
+    widgets().forEach((el) => { if (!vus.has(el.dataset.id)) { el.hidden = true; bureau.appendChild(el); } });
+  };
+  const poserTaille = (el, t) => {
+    TAILLES.forEach((x) => el.classList.remove("t-" + x));
+    el.classList.add("t-" + t);
+    el.querySelector(".w-taille").textContent = t.toUpperCase();
+  };
+  const lire = () => widgets().filter((el) => !el.hidden).map((el) => ({ id: el.dataset.id, taille: TAILLES.find((t) => el.classList.contains("t-" + t)) }));
+  let minuterie;
+  const enregistrer = () => {
+    clearTimeout(minuterie);
+    minuterie = setTimeout(async () => {
+      dispos[format()] = lire();
+      await fetch("/interface/disposition", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ format: format(), widgets: dispos[format()] }) });
+    }, 300);
+  };
+  appliquer();
+  matchMedia("(max-width: 768px)").addEventListener("change", appliquer);
+
+  // ---- Mode édition ----
+  const basc = document.querySelector('[data-edition="basculer"]');
+  const extras = document.querySelectorAll('[data-edition="ajouter"], [data-edition="personnaliser"]');
+  const astuce = document.querySelector(".astuce-edition");
+  const edition = (oui) => {
+    document.body.classList.toggle("en-edition", oui);
+    basc.setAttribute("aria-pressed", oui);
+    basc.querySelector("span").textContent = oui ? "Terminé" : "Modifier";
+    extras.forEach((b) => (b.hidden = !oui));
+    astuce.hidden = !oui;
+    widgets().forEach((el) => el.querySelectorAll(".widget-edition button").forEach((b) => (b.tabIndex = oui ? 0 : -1)));
+    widgets().forEach((el) => el.querySelector(".widget-edition").setAttribute("aria-hidden", !oui));
+  };
+  basc.addEventListener("click", () => edition(!document.body.classList.contains("en-edition")));
+  // Liens désactivés pendant l'édition (on déplace, on n'ouvre pas).
+  bureau.addEventListener("click", (e) => { if (document.body.classList.contains("en-edition") && e.target.closest("a")) e.preventDefault(); }, true);
+
+  bureau.addEventListener("click", (e) => {
+    const b = e.target.closest(".widget-edition button");
+    if (!b) return;
+    const el = b.closest(".widget");
+    if (b.dataset.action === "retirer") { el.hidden = true; enregistrer(); }
+    if (b.dataset.action === "taille") {
+      const permises = el.dataset.tailles.split(",");
+      const actuelle = TAILLES.find((t) => el.classList.contains("t-" + t));
+      poserTaille(el, permises[(permises.indexOf(actuelle) + 1) % permises.length]);
+      enregistrer();
+    }
+  });
+
+  // Glisser-déposer au doigt ou à la souris (pointer events) : un fantôme suit le pointeur, le widget se range dessous.
+  let saisi = null, fantome = null, depart = null, decalage = null;
+  bureau.addEventListener("pointerdown", (e) => {
+    if (!document.body.classList.contains("en-edition") || e.target.closest(".widget-edition button")) return;
+    const el = e.target.closest(".widget");
+    if (!el) return;
+    e.preventDefault();  // pas de sélection de texte ni de glisser natif du navigateur
+    const r = el.getBoundingClientRect();
+    saisi = el; depart = { x: e.clientX, y: e.clientY }; decalage = { x: e.clientX - r.left, y: e.clientY - r.top };
+    el.setPointerCapture(e.pointerId);
+  });
+  bureau.addEventListener("pointermove", (e) => {
+    if (!saisi) return;
+    if (!fantome) {
+      if (Math.hypot(e.clientX - depart.x, e.clientY - depart.y) < 8) return;
+      fantome = saisi.cloneNode(true); fantome.classList.add("fantome");
+      fantome.style.width = saisi.offsetWidth + "px"; fantome.style.height = saisi.offsetHeight + "px";
+      document.body.appendChild(fantome); saisi.classList.add("saisi");
+    }
+    fantome.style.left = (e.clientX - decalage.x) + "px"; fantome.style.top = (e.clientY - decalage.y) + "px";
+    const dessous = document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest && x.closest(".widget")).find((w) => w && w !== fantome && w.parentNode === bureau);
+    if (dessous && dessous !== saisi) {
+      const r = dessous.getBoundingClientRect();
+      const apres = e.clientY > r.top + r.height / 2 || (e.clientX > r.left + r.width / 2 && e.clientY > r.top + r.height / 4);
+      bureau.insertBefore(saisi, apres ? dessous.nextSibling : dessous);
+    }
+  });
+  bureau.addEventListener("dragstart", (e) => { if (document.body.classList.contains("en-edition")) e.preventDefault(); });
+  const lacher = () => {
+    if (!saisi) return;
+    saisi.classList.remove("saisi"); fantome?.remove();
+    if (fantome) enregistrer();
+    saisi = null; fantome = null;
+  };
+  bureau.addEventListener("pointerup", lacher); bureau.addEventListener("pointercancel", lacher);
+
+  // Feuilles (dialogues natifs).
+  const feuille = (id) => document.getElementById(id);
+  document.querySelectorAll("dialog [data-fermer]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
+  document.querySelector('[data-edition="ajouter"]').addEventListener("click", () => {
+    const galerie = document.getElementById("galerie"); galerie.innerHTML = "";
+    const caches = widgets().filter((el) => el.hidden);
+    document.getElementById("galerie-vide").hidden = caches.length > 0;
+    caches.forEach((el) => {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.type = "button"; b.className = "discret"; b.textContent = "＋ " + catalogue[el.dataset.id][0];
+      b.addEventListener("click", () => { el.hidden = false; bureau.prepend(el); enregistrer(); li.remove(); el.scrollIntoView({ behavior: "smooth", block: "center" }); });
+      li.appendChild(b); galerie.appendChild(li);
+    });
+    feuille("feuille-ajouter").showModal();
+  });
+  document.querySelector('[data-edition="personnaliser"]').addEventListener("click", () => feuille("feuille-apparence").showModal());
+
+  // Apparence : appliquée tout de suite, enregistrée en base.
+  const form = document.getElementById("form-apparence");
+  form.addEventListener("change", async (e) => {
+    if (e.target.id === "fichier-fond") return;
+    const r = await fetch("/interface/apparence", { method: "POST", body: new FormData(form) });
+    const a = (await r.json()).apparence;
+    if (document.documentElement.dataset.theme !== a.theme) { location.reload(); return; }
+    document.documentElement.dataset.fond = a.fond;
+    document.documentElement.style.setProperty("--accent", a.couleur);
+    document.documentElement.style.setProperty("--flou-px", a.flou_px + "px");
+    if (a.fond === "image" && a.image) document.documentElement.style.setProperty("--image-fond", `url('/fond/${a.image}')`);
+  });
+  document.getElementById("fichier-fond").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const etat = document.getElementById("fond-etat"); etat.textContent = "Envoi…";
+    const fd = new FormData(); fd.append("image", f);
+    const r = await fetch("/interface/fond", { method: "POST", body: fd });
+    const j = await r.json();
+    if (!j.ok) { etat.textContent = j.erreur || "Envoi refusé."; return; }
+    etat.textContent = "Photo enregistrée.";
+    document.documentElement.dataset.fond = "image";
+    document.documentElement.style.setProperty("--image-fond", `url('/fond/${j.image}')`);
+    const perso = form.querySelector(".fond-perso"); perso.style.backgroundImage = `url('/fond/${j.image}')`;
+    const radio = perso.querySelector("input"); radio.disabled = false; radio.checked = true;
+  });
+
+  // Horloge du widget.
+  const tic = () => {
+    const d = new Date(), h = d.getHours();
+    document.querySelectorAll("[data-horloge-heure]").forEach((e) => (e.textContent = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })));
+    document.querySelectorAll("[data-horloge-jour]").forEach((e) => (e.textContent = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })));
+    document.querySelectorAll("[data-horloge-salut]").forEach((e) => (e.textContent = h < 6 ? "Bonne nuit" : h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir"));
+  };
+  tic(); setInterval(tic, 10000);
+  const h = new Date().getHours();
+  document.querySelectorAll("[data-salut]").forEach((e) => (e.textContent = (h < 6 ? "Bonne nuit" : h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir") + ", Roger"));
+
+  // Widget serveur en direct ; le reste de la page se recharge chaque minute (sauf pendant l'édition).
+  const ws = document.getElementById("widget-serveur");
+  if (ws) { setInterval(() => actualiserZone(ws, "/serveur?partiel=2"), 1500); document.addEventListener("visibilitychange", () => actualiserZone(ws, "/serveur?partiel=2")); }
+  setInterval(() => { rafraichirPage().then(tic); }, 60000);
+})();
+</script>{% endblock %}

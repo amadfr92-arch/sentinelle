@@ -1,0 +1,28 @@
+# Service Sentinelle (conteneur LXC Debian 13). Installé par deploy/installer.sh.
+[Unit]
+Description=Sentinelle — surveillance et liste noire des sites
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=sentinelle
+Group=sentinelle
+WorkingDirectory=/opt/sentinelle
+EnvironmentFile=/etc/sentinelle/env
+# Interface web derrière Nginx (HTTPS 443, agents en HTTP 80) : uvicorn n'écoute qu'en local, port 8080.
+# L'IP du visiteur vient de X-Forwarded-For, accepté seulement de Nginx (127.0.0.1). Journaux reçus en UDP 5514.
+ExecStart=/opt/sentinelle/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8080 --workers 1 --no-server-header --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=5
+StateDirectory=sentinelle
+StateDirectoryMode=0750
+NoNewPrivileges=yes
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=600M
+
+[Install]
+WantedBy=multi-user.target

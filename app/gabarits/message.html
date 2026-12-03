@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block titre %}{{ titre }}{% endblock %}
+{% block contenu %}
+<div class="entete"><h1>{{ titre }}</h1></div>
+<div class="boite rouge">{{ texte }}</div>
+<a class="bouton discret" style="margin-top:4px" href="{{ retour or '/' }}">Revenir</a>
+{% endblock %}

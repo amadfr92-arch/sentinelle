@@ -1,0 +1,10 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+<div class="widget-tete"><span class="pastille-ico p-orange">{{ icone("alertes") }}</span><h2>Alertes récentes</h2><a class="lien-tete" href="/alertes">Tout voir {{ icone("suivant") }}</a></div>
+{% if not alertes %}<p class="vide-etat">{{ icone("bouclier") }} Rien à signaler.</p>{% else %}
+<ul class="liste">{% for a in alertes[:5] %}{% set g = GRAVITE.get(a.type, "faible") %}
+  <li><a href="/ip/{{ a.ip }}">
+    <span class="badge {{ 'danger' if g == 'elevee' else ('attention' if g == 'moyenne' else 'info') }}">{{ GRAVITE_NOM[g] }}</span>
+    <span class="principal-ligne"><strong>{{ REGLES[a.type] }}</strong><span class="mono">{{ a.ip }} · {{ a.site_nom or "—" }}</span></span>
+    <span class="doux" style="font-size:.78rem;white-space:nowrap">{{ a.derniere|quand }}</span>
+  </a></li>{% endfor %}
+</ul>{% endif %}

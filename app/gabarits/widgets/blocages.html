@@ -1,0 +1,5 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+<div class="widget-tete"><span class="pastille-ico p-rouge">{{ icone("noire") }}</span><h2>Blocages du jour</h2><a class="lien-tete" href="/liste-noire">{{ icone("suivant") }}<span class="visuellement-cache">Liste noire</span></a></div>
+<p class="valeur">{{ resume.blocages_jour }}<small>sur 24 h</small></p>
+<div class="ligne-info"><span>{{ resume.bloquees }} actif{{ "s" if resume.bloquees > 1 }}</span><span>{{ resume.pays_bloques }} pays</span>{% if resume.reputation %}<span>{{ resume.reputation }} plages de réputation</span>{% endif %}</div>
+{% if blocages_jour %}<ul class="liste-simple" style="margin-top:12px">{% for b in blocages_jour[:4] %}<li><span class="mono">{{ b.cible }}</span><span class="doux">{% if b.source == "automatique" %}auto · {% endif %}{{ b.cree_le|quand }}</span></li>{% endfor %}</ul>{% endif %}

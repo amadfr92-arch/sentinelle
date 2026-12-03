@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone %}
+{% block titre %}Connexion & 2FA{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1>Connexion &amp; double authentification</h1><p class="sous">Après le mot de passe, Sentinelle demande le code à 6 chiffres de votre application Authenticator</p></div>
+  {% if deux_fa %}<span class="badge ok">{{ icone("ok") }}Activée</span>{% else %}<span class="badge attention">{{ icone("attention") }}Désactivée</span>{% endif %}</div>
+{% if erreur %}<div class="boite rouge" role="alert">{{ erreur }}</div>{% endif %}
+
+{% if codes %}
+<section class="panneau espace" aria-labelledby="t-codes" style="border-color:rgba(245,165,36,.45)">
+  <div class="widget-tete"><span class="pastille-ico p-orange">{{ icone("cadenas") }}</span><h2 id="t-codes">Vos codes de secours <small>affichés une seule fois</small></h2></div>
+  <p>Notez-les sur papier et rangez-les chez vous. Chacun sert <strong>une fois</strong>, à la place du code de l’application, si vous perdez votre téléphone.</p>
+  <div class="codes-secours">{% for c in codes %}<code>{{ c }}</code>{% endfor %}</div>
+</section>
+{% endif %}
+
+{% if deux_fa %}
+<div class="bureau">
+  <section class="panneau w-6" aria-labelledby="t-etat">
+    <div class="widget-tete"><span class="pastille-ico p-vert">{{ icone("bouclier") }}</span><h2 id="t-etat">Double authentification active</h2></div>
+    <p class="doux">Chaque connexion demande le mot de passe, puis le code de l’application. Un même code ne sert qu’une fois.</p>
+    <p><strong>{{ restants }}</strong> code{{ "s" if restants > 1 }} de secours restant{{ "s" if restants > 1 }}.</p>
+    <form class="ligne" method="post" action="/securite/secours">
+      <label class="champ">Code actuel<input class="code-2fa" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="14" size="10"></label>
+      <button class="discret" type="submit">Nouveaux codes de secours</button>
+    </form>
+  </section>
+  <section class="panneau w-6" aria-labelledby="t-off">
+    <div class="widget-tete"><span class="pastille-ico p-rouge">{{ icone("attention") }}</span><h2 id="t-off">Désactiver</h2></div>
+    <p class="doux">Pour changer de téléphone : désactivez, puis activez de nouveau et scannez le nouveau QR code.</p>
+    <form class="ligne" method="post" action="/securite/desactiver" onsubmit="return confirm('Désactiver la double authentification ? Seul le mot de passe protégera Sentinelle.')">
+      <label class="champ">Code actuel<input class="code-2fa" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="14" size="10"></label>
+      <button class="rouge" type="submit">Désactiver</button>
+    </form>
+  </section>
+</div>
+{% elif attente %}
+<section class="panneau" aria-labelledby="t-act">
+  <div class="widget-tete"><span class="pastille-ico p-bleu">{{ icone("cadenas") }}</span><h2 id="t-act">Activer en 3 étapes</h2></div>
+  <div class="activation">
+    <div class="qr-zone">
+      <div class="qr" role="img" aria-label="QR code à scanner avec l’application Authenticator">{{ attente.qr }}</div>
+      <a class="bouton seulement-mobile-bloc" href="{{ attente.lien }}">{{ icone("plus") }}Ajouter dans mon application</a>
+    </div>
+    <ol class="etapes">
+      <li><strong>Sur ce téléphone :</strong> touchez « Ajouter dans mon application » (Microsoft Authenticator s’ouvre).<br><strong>Depuis un autre écran :</strong> scannez le QR code avec Microsoft Authenticator (« + », puis « Autre compte »).</li>
+      <li><strong>Sur le PC aussi</strong> (conseillé) : scannez le même QR code avec 2FAS ou KeePassXC, ou tapez la clé à la main :<br><code class="cle">{{ attente.secret }}</code></li>
+      <li>Tapez le code à 6 chiffres affiché par l’application :
+        <form class="ligne" method="post" action="/securite/activer" style="margin-top:10px">
+          <label class="champ">Code<input class="code-2fa" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="7" size="10" autofocus></label>
+          <button type="submit">Activer</button>
+        </form></li>
+    </ol>
+  </div>
+  <p class="note">Ce QR code reste valable tant que vous n’avez pas activé. Ne le montrez à personne : il permet de créer vos codes.</p>
+</section>
+{% else %}
+<section class="panneau" aria-labelledby="t-pas">
+  <div class="widget-tete"><span class="pastille-ico p-orange">{{ icone("cadenas") }}</span><h2 id="t-pas">Protégez Sentinelle avec Authenticator</h2></div>
+  <p class="doux">Aujourd’hui, le mot de passe seul suffit pour entrer. Avec la double authentification, il faudra aussi le code de votre téléphone (ou de votre PC).</p>
+  <form method="post" action="/securite/preparer"><button type="submit">{{ icone("cadenas") }}Commencer l’activation</button></form>
+</section>
+{% endif %}
+
+{% if audit is defined %}
+<section class="panneau" id="audit" style="margin-top:var(--ecart)" aria-labelledby="t-audit">
+  <div class="widget-tete"><span class="pastille-ico p-violet">{{ icone("bouclier") }}</span><h2 id="t-audit">Audit automatique <small>chaque nuit à 3 h 30 · seuls les changements sont envoyés sur Telegram</small></h2>
+    <form class="inline" method="post" action="/audit/lancer"><button class="discret petit" type="submit">Lancer maintenant</button></form></div>
+  {% if request.query_params.get("audit") == "lance" %}<p class="note">Audit lancé : environ 1 minute. Rechargez la page ensuite ; un changement éventuel arrive aussi sur Telegram.</p>{% endif %}
+  {% if not audit %}<p class="vide-etat">Pas encore d’audit : le premier aura lieu cette nuit, ou maintenant avec le bouton.</p>
+  {% else %}
+  <p class="note">Dernier audit : {{ audit.t|quand }} · {{ audit.problemes|length }} point(s) · {{ audit.ports|length }} port(s) ouvert(s)</p>
+  {% if audit.problemes %}<ul class="liste-simple">{% for v in audit.problemes.values()|sort %}<li><span>{{ v }}</span></li>{% endfor %}</ul>
+  {% else %}<p class="vide-etat">{{ icone("ok") }} Aucun problème relevé.</p>{% endif %}
+  <details style="margin-top:12px"><summary class="note" style="cursor:pointer">Ports ouverts relevés</summary>
+    <ul class="liste-simple">{% for v in audit.ports.values()|sort %}<li><span class="mono">{{ v }}</span></li>{% endfor %}</ul></details>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if connexions_recentes is defined %}
+<section class="panneau" style="margin-top:var(--ecart)" aria-labelledby="t-cx">
+  <div class="widget-tete"><span class="pastille-ico p-cyan">{{ icone("cle") if false else icone("cadenas") }}</span><h2 id="t-cx">Dernières connexions <small>Sentinelle, Proxmox, Portfolio · alerte Telegram à la 1re connexion depuis une adresse</small></h2></div>
+  <div class="defile cartes-mobile"><table class="cartes">
+    <thead><tr><th>Quand</th><th>Machine</th><th>Service</th><th>Compte</th><th>Adresse</th><th>Résultat</th></tr></thead>
+    <tbody>{% for c in connexions_recentes %}<tr>
+      <td data-label="Quand" class="doux">{{ c.t|quand }}</td><td data-label="Machine">{{ c.machine }}</td><td data-label="Service">{{ c.service }}</td>
+      <td data-label="Compte" class="mono">{{ c.compte }}</td><td data-label="Adresse" class="ip">{{ c.ip or "—" }}</td>
+      <td data-label="Résultat">{% if c.ok %}<span class="badge ok">{{ icone("ok") }}réussie</span>{% else %}<span class="badge danger">{{ icone("panne") }}échec</span>{% endif %} <span class="doux">{{ c.detail or "" }}</span></td></tr>
+    {% else %}<tr><td colspan="6" class="vide-etat">Aucune connexion enregistrée pour l’instant.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<section class="panneau" style="margin-top:var(--ecart)" aria-labelledby="t-appli">
+  <div class="widget-tete"><span class="pastille-ico p-violet">{{ icone("vue") }}</span><h2 id="t-appli">Sentinelle en application sur l’iPhone</h2></div>
+  <ol class="etapes">
+    <li>Ouvrez Sentinelle dans <strong>Safari</strong> (pas Chrome).</li>
+    <li>Touchez le bouton <strong>Partager</strong> (le carré avec une flèche vers le haut).</li>
+    <li>Choisissez <strong>« Sur l’écran d’accueil »</strong>, puis <strong>Ajouter</strong>.</li>
+  </ol>
+  <p class="note">L’icône Sentinelle apparaît à côté de vos applications et s’ouvre en plein écran. Elle ne marche que chez vous ou avec le VPN, comme le site. Sur PC (Chrome ou Edge) : icône « Installer » au bout de la barre d’adresse.</p>
+</section>
+{% endblock %}

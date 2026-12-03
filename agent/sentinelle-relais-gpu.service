@@ -1,0 +1,12 @@
+[Unit]
+Description=Sentinelle : relais des cartes graphiques (température, charge)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/sbin/sentinelle-relais-gpu
+Restart=always
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

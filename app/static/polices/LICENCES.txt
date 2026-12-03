@@ -1,0 +1,4 @@
+Inter, Bricolage Grotesque et Source Serif 4 : SIL Open Font License 1.1 (https://openfontlicense.org).
+Fichiers obtenus depuis Google Fonts.
+Manrope (Mikhail Sharanda) et JetBrains Mono (JetBrains) : SIL Open Font License 1.1. Fichiers obtenus depuis Fontsource (npm), sous-ensemble latin.
+Urbanist (Corey Hu) et DM Mono (Colophon) : SIL Open Font License 1.1, via Fontsource, sous-ensemble latin.

@@ -1,0 +1,6 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+<div class="horloge-widget" aria-live="off">
+  <p class="libelle" data-horloge-jour>{{ now_ts|date_courte }}</p>
+  <p class="horloge-heure" data-horloge-heure>--:--</p>
+  <p class="note" data-horloge-salut>Bonne journée</p>
+</div>

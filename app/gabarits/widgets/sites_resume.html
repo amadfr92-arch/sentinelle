@@ -1,0 +1,8 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+{% from "_graphiques.html" import pixels, cadran, courbe_aire, petales %}
+<a class="widget-lien" href="/sites" aria-label="Sites surveillés">
+  <div class="vive-tete"><span class="vive-ico">{{ icone("sites") }}</span><span>Sites en ligne</span></div>
+  <p class="vive-valeur">{{ resume.en_ligne }}<span>/{{ sites|length }}</span></p>
+  <span class="vive-pastille">{% if resume.en_panne %}{{ icone("attention") }} {{ resume.en_panne }} en panne{% else %}↗ {{ resume.requetes }} requêtes sur 24 h{% endif %}</span>
+  {{ pixels(series.trafic, 7, "Requêtes par heure sur 24 heures") }}
+</a>

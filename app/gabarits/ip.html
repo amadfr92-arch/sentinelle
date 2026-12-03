@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone, code_http %}
+{% block titre %}{{ ip }}{% endblock %}
+{% block contenu %}
+<a class="retour" href="javascript:history.back()">{{ icone("retour") }} Retour</a>
+<div class="entete"><div><h1 class="mono" style="font-size:1.5rem;font-family:var(--police-mono)">{{ ip }}</h1>
+  <p class="sous">{{ resume.pays|drapeau }} {{ resume.pays or "Pays inconnu" }} · {{ resume.n }} requête{{ "s" if resume.n > 1 }} · vue la première fois {{ resume.premiere|quand }}, la dernière {{ resume.derniere|quand }}</p></div>
+  {% if blocages %}<span class="etiquette rouge">bloquée</span>{% elif protegee %}<span class="etiquette vert">réseau de confiance</span>{% endif %}</div>
+
+<div class="panneau espace">
+<h2 style="margin-bottom:12px">Blocage</h2>
+{% if protegee %}<p class="doux" style="margin:0">Adresse de votre réseau local, de votre VPN ou de Tailscale : elle ne peut pas être bloquée (pour ne jamais vous enfermer dehors).</p>
+{% else %}
+  {% for b in blocages %}
+  <div class="boite rouge" style="margin:0;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><span>Bloquée par <span class="mono">{{ b.cible }}</span> sur {{ b.site_nom or "tous les sites" }}, {% if b.expire_le %}jusqu’au {{ b.expire_le|dh }}{% else %}définitivement{% endif %}{% if b.note %} — {{ b.note }}{% endif %}.</span>
+    <form class="inline" method="post" action="/liste-noire/{{ b.id }}/supprimer?retour=/ip/{{ ip }}"><button class="discret" type="submit">Débloquer</button></form></div>
+  {% else %}
+  {% with cible=ip, retour="/ip/" ~ ip %}{% include "_bloquer.html" %}{% endwith %}
+  {% endfor %}
+{% endif %}
+</div>
+
+<div class="bureau espace">
+<div class="panneau w-6"><h2 style="margin-bottom:12px">Par site</h2>
+<div class="defile"><table><thead><tr><th>Site</th><th class="nb">Requêtes</th><th class="nb">Erreurs 4xx</th><th>Dernière</th></tr></thead>
+<tbody>{% for s in par_site %}<tr><td>{{ s.nom }}</td><td class="nb">{{ s.n }}</td><td class="nb s4">{{ s.e4 or 0 }}</td><td class="doux">{{ s.dernier|quand }}</td></tr>{% else %}<tr><td colspan="4" class="vide-etat">Aucune requête enregistrée.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="panneau w-6"><h2 style="margin-bottom:12px">Alertes</h2>
+{% if not alertes %}<p class="vide-etat">Aucune alerte.</p>{% else %}
+<div class="defile"><table><thead><tr><th>Quand</th><th>Site</th><th>Règle</th><th>Détail</th></tr></thead>
+<tbody>{% for a in alertes %}<tr><td class="doux">{{ a.derniere|quand }}</td><td>{{ a.site_nom }}</td><td><span class="etiquette alerte">{{ REGLES[a.type] }}</span></td><td>{{ a.detail }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</div>
+</div>
+
+<div class="panneau"><h2 style="margin-bottom:12px">Dernières requêtes <small><a href="/journal?ip={{ ip }}&periode=30j">tout le journal de cette IP</a></small></h2>
+<div class="defile"><table><thead><tr><th>Date</th><th>Site</th><th>Requête</th><th class="nb">Code</th><th>Navigateur</th></tr></thead>
+<tbody>{% for l in recentes %}<tr><td class="mono doux">{{ l.t|dh }}</td><td>{{ l.site_nom }}</td><td class="uri"><strong>{{ l.methode }}</strong> {{ l.uri }}</td><td class="nb">{{ code_http(l.statut) }}</td><td class="ua">{{ l.ua }}</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

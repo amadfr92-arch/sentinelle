@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone, code_http %}
+{% block titre %}Journal{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1>Journal</h1><p class="sous">Chaque requête reçue par vos sites · {{ total }} résultat{{ "s" if total > 1 }}</p></div></div>
+<section class="panneau espace" aria-label="Filtres">
+<form class="ligne" method="get" action="/journal" role="search">
+  <label class="champ">Site<select name="site"><option value="">Tous</option>{% for s in sites %}<option value="{{ s.id }}" {% if filtres.site == s.id|string %}selected{% endif %}>{{ s.nom }}</option>{% endfor %}</select></label>
+  <label class="champ">IP<input class="mono" name="ip" value="{{ filtres.ip }}" size="16" inputmode="decimal"></label>
+  <label class="champ large">Chemin contient<input name="chemin" value="{{ filtres.chemin }}" placeholder="/wp-admin"></label>
+  <label class="champ">Réponse<select name="statut">
+    {% for v, l in [("", "Toutes"), ("2", "2xx réussies"), ("3", "3xx redirections"), ("4", "4xx erreurs"), ("403", "403 refusées"), ("5", "5xx pannes")] %}<option value="{{ v }}" {% if filtres.statut == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+  </select></label>
+  <label class="champ">Période<select name="periode">{% for v, l in [("1h", "1 heure"), ("24h", "24 heures"), ("7j", "7 jours"), ("30j", "30 jours")] %}<option value="{{ v }}" {% if filtres.periode == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  <button type="submit">Filtrer</button>
+</form>
+</section>
+<section class="panneau" aria-labelledby="t-req">
+<div class="widget-tete"><span class="pastille-ico p-cyan">{{ icone("journal") }}</span><h2 id="t-req">{{ total }} requête{{ "s" if total > 1 }} <small>page {{ page_n }} sur {{ pages }}</small></h2></div>
+<div class="defile cartes-mobile"><table class="cartes">
+<thead><tr><th>Date</th><th>Site</th><th>IP</th><th>Pays</th><th>Requête</th><th class="nb">Code</th><th>Navigateur</th></tr></thead>
+<tbody>{% for l in lignes %}
+<tr {% if l.ip in bloquees %}class="bloquee"{% endif %}><td data-label="Date" class="mono doux">{{ l.t|dh }}</td><td data-label="Site">{{ l.site_nom }}</td><td data-label="IP" class="ip"><a href="/ip/{{ l.ip }}">{{ l.ip }}</a>{% if l.ip in bloquees %} <span class="badge danger">bloquée</span>{% endif %}</td><td data-label="Pays">{{ l.pays|drapeau }} {{ l.pays or "—" }}</td>
+<td data-label="Requête" class="uri"><strong>{{ l.methode }}</strong> {{ l.uri }}</td><td data-label="Code" class="nb">{{ code_http(l.statut) }}</td><td data-label="Navigateur" class="ua" title="{{ l.ua }}">{{ l.ua }}</td></tr>
+{% else %}<tr><td colspan="7" class="vide-etat">Aucune requête ne correspond.</td></tr>{% endfor %}</tbody></table></div>
+<div class="pagination">{% if page_n > 1 %}<a class="bouton discret" href="{{ lien(page_n - 1) }}">{{ icone("retour") }}Plus récentes</a>{% else %}<span></span>{% endif %}{% if page_n < pages %}<a class="bouton discret" href="{{ lien(page_n + 1) }}">Plus anciennes{{ icone("suivant") }}</a>{% endif %}</div>
+</section>
+{% endblock %}

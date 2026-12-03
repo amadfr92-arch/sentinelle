@@ -1,0 +1,3 @@
+{% from "_icones.html" import icone, jauge, etat_site, code_http %}
+<div class="widget-tete"><span class="pastille-ico p-violet">{{ icone("serveur") }}</span><h2>Serveur Proxmox{% if srv and srv.noeud %} <small>{{ srv.noeud }}</small>{% endif %}</h2><a class="lien-tete" href="/serveur">Détails {{ icone("suivant") }}</a></div>
+<div id="widget-serveur">{% include "_serveur_widget.html" %}</div>

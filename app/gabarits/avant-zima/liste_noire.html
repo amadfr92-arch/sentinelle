@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block titre %}Liste noire<div class="carte" id="reputation" style="margin-top:16px">
+<h2>Listes de réputation</h2>
+<p class="doux">Adresses publiées comme malveillantes par Spamhaus (réseaux criminels) et abuse.ch (serveurs de virus bancaires), téléchargées chaque jour et bloquées par avance sur tous les sites.</p>
+<p>{% if rep.actif %}<span class="etiquette ok">activé</span>{% else %}<span class="etiquette">désactivé</span>{% endif %}
+{% for s, n in rep.sources.items() %} · {{ s }} : {{ n }} plage{{ "s" if n > 1 }}{% endfor %}
+{% if rep.maj %} · mis à jour {{ rep.maj|quand }}{% endif %}</p>
+<form class="inline" method="post" action="/reputation"><input type="hidden" name="actif" value="{{ "0" if rep.actif else "1" }}"><button class="discret" type="submit">{{ "Désactiver" if rep.actif else "Activer" }}</button></form>
+</div>
+<div class="carte" id="pays" style="margin-top:16px">
+<h2>Bloquer un pays</h2>
+<p class="doux">Selon le pays indiqué par Cloudflare : ne concerne que les visites venues d’Internet. Les accès depuis chez vous (réseau local, VPN, Tailscale) n’ont pas de pays et ne sont jamais bloqués. Un VPN permet de contourner ce blocage : il arrête surtout les robots en masse.</p>
+<form class="ligne" method="post" action="/pays/bloquer">
+  <label class="champ">Pays<select name="code" required><option value="">Choisir…</option>{% for code, nom in pays_noms %}<option value="{{ code }}">{{ nom }} ({{ code }}){% if code in pays_sensibles %} ⚠{% endif %}</option>{% endfor %}</select></label>
+  <label class="champ">Sites<select name="site_id"><option value="">Tous les sites</option>{% for s in sites %}<option value="{{ s.id }}">{{ s.nom }}</option>{% endfor %}</select></label>
+  <label class="champ" style="flex:1;min-width:160px">Note<input name="note" maxlength="300" placeholder="Pourquoi ?"></label>
+  <label class="champ" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="confirme" value="oui"> Je confirme (pays marqué ⚠)</label>
+  <button class="rouge" type="submit">Bloquer le pays</button>
+</form>
+<div class="defile" style="margin-top:12px"><table>
+<thead><tr><th>Pays bloqué</th><th>Sites</th><th>Depuis</th><th>Note</th><th></th></tr></thead>
+<tbody>{% for p in pays_bloques %}
+<tr><td>{{ p.code|drapeau }} {{ p.nom }} <span class="doux mono">{{ p.code }}</span></td><td>{{ p.site_nom or "Tous" }}</td><td class="doux">{{ p.cree_le|quand }}</td><td>{{ p.note or "" }}</td>
+<td><form class="inline" method="post" action="/pays/{{ p.id }}/supprimer"><button class="discret" type="submit">Débloquer</button></form></td></tr>
+{% else %}<tr><td colspan="5" class="vide-etat">Aucun pays bloqué.</td></tr>{% endfor %}</tbody></table></div>
+<h2 style="margin-top:16px">Visiteurs par pays (7 jours)</h2>
+<div class="defile"><table>
+<thead><tr><th>Pays</th><th>Adresses IP</th><th>Requêtes</th><th>Alertes</th></tr></thead>
+<tbody>{% for p in pays_stats %}<tr><td>{{ p.code|drapeau }} {{ p.nom }}</td><td>{{ p.ips }}</td><td>{{ p.n }}</td><td>{% if p.alertes %}<span class="etiquette alerte">{{ p.alertes }}</span>{% else %}<span class="doux">0</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="4" class="vide-etat">Pas encore de visite venue de Cloudflare.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1>Liste noire</h1><p class="sous">Appliquée par l’agent de chaque site en moins d’une minute · le réseau local, le VPN et Tailscale ne peuvent pas être bloqués</p></div></div>
+<div class="carte" style="margin-bottom:16px">
+<h2>Bloquer une adresse ou une plage</h2>
+<form class="ligne" method="post" action="/bloquer?retour=/liste-noire">
+  <label class="champ">IP ou plage<input class="mono" name="cible" required placeholder="203.0.113.7 ou 203.0.113.0/24" size="24"></label>
+  <label class="champ">Durée<select name="duree"><option value="24h">24 heures</option><option value="7j">7 jours</option><option value="30j">30 jours</option><option value="definitif">Définitif</option><option value="1h">1 heure</option></select></label>
+  <label class="champ">Sites<select name="site_id"><option value="">Tous les sites</option>{% for s in sites %}<option value="{{ s.id }}">{{ s.nom }}</option>{% endfor %}</select></label>
+  <label class="champ" style="flex:1;min-width:160px">Note<input name="note" maxlength="300" placeholder="Pourquoi ?"></label>
+  <button class="rouge" type="submit">Bloquer</button>
+</form>
+</div>
+<div class="carte">
+<h2>{{ entrees|length }} blocage{{ "s" if entrees|length > 1 }} en cours</h2>
+<div class="defile"><table>
+<thead><tr><th>Adresse</th><th>Sites</th><th>Depuis</th><th>Jusqu’au</th><th>Origine</th><th>Note</th><th></th></tr></thead>
+<tbody>{% for e in entrees %}
+<tr><td class="ip">{% if "/" in e.cible %}{{ e.cible }}{% else %}<a href="/ip/{{ e.cible }}">{{ e.cible }}</a>{% endif %}</td><td>{{ e.site_nom or "Tous" }}</td><td class="doux">{{ e.cree_le|quand }}</td>
+<td>{% if e.expire_le %}{{ e.expire_le|dh }}{% else %}<span class="etiquette rouge">définitif</span>{% endif %}</td>
+<td>{% if e.source == "automatique" %}<span class="etiquette alerte">automatique</span>{% else %}<span class="doux">manuel</span>{% endif %}</td><td>{{ e.note or "" }}</td>
+<td><form class="inline" method="post" action="/liste-noire/{{ e.id }}/supprimer"><button class="discret" type="submit">Débloquer</button></form></td></tr>
+{% else %}<tr><td colspan="7" class="vide-etat">Personne n’est bloqué.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}
