@@ -45,22 +45,21 @@
   <a href="{{ href }}" {{ actif(href) }} title="{{ nom }}" aria-label="{{ nom }}">{{ icone(ic) }}{% if href == "/alertes" and nb_alertes %}<span class="compte">{{ nb_alertes if nb_alertes < 100 else "99+" }}</span>{% endif %}</a>
   {% endfor %}
 </nav>
-{# Téléphone : barre d'onglets en verre (modèle Dribbble) : 2 onglets, bouton rond vert « Bloquer » au centre, 2 onglets. #}
+{# Téléphone : barre d'onglets en verre (modèle Dribbble) : 2 onglets, bouton rond vert « Sites » (bouclier) au centre, 2 onglets. #}
 <nav class="barre-onglets" aria-label="Navigation">
   {% for href, ic, nom in [("/", "vue", "Accueil"), ("/serveur", "serveur", "Serveur"), ("+", "", ""), ("/alertes", "alertes", "Alertes")] %}
   {% if href == "+" %}
-  <a class="onglet-central" href="/liste-noire#ip" {{ actif("/liste-noire") }}><span class="bouton-rond" aria-hidden="true">{{ icone("plus") }}</span><span>Bloquer</span></a>
+  <a class="onglet-central" href="/sites" {{ actif("/sites") }}><span class="bouton-rond" aria-hidden="true">{{ icone("bouclier") }}</span><span>Sites</span></a>
   {% else %}
   <a href="{{ href }}" {{ actif(href) }}><span class="onglet-ico">{{ icone(ic) }}{% if href == "/alertes" and nb_alertes %}<span class="compte">{{ nb_alertes if nb_alertes < 100 else "99+" }}</span>{% endif %}</span><span>{{ nom }}</span></a>
   {% endif %}
   {% endfor %}
-  {% set dans_plus = chemin.startswith("/sites") or chemin.startswith("/journal") or chemin.startswith("/ip/") or chemin.startswith("/securite") %}
+  {% set dans_plus = chemin.startswith("/liste-noire") or chemin.startswith("/journal") or chemin.startswith("/ip/") or chemin.startswith("/securite") %}
   <button type="button" data-plus {% if dans_plus %}aria-current="page"{% endif %} aria-haspopup="dialog"><span class="onglet-ico">{{ icone("menu") }}</span><span>Menu</span></button>
 </nav>
 <dialog class="feuille feuille-plus" id="feuille-plus" aria-label="Plus">
   <div class="poignee" aria-hidden="true"></div>
   <ul class="liste-plus">
-    <li><a href="/sites">{{ icone("sites") }}<span>Sites <small>disponibilité, temps de réponse, certificats</small></span></a></li>
     <li><a href="/journal">{{ icone("journal") }}<span>Journal <small>chaque visite de vos sites</small></span></a></li>
     <li><a href="/liste-noire">{{ icone("noire") }}<span>Liste noire <small>adresses et pays bloqués</small></span></a></li>
     <li><a href="/securite">{{ icone("cadenas") }}<span>Connexion &amp; 2FA <small>Authenticator, connexions, audit</small></span></a></li>
