@@ -1051,7 +1051,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
   .barre-haut-t .barre-droite { margin-left: auto; }
   .rail { top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); flex-direction: row; gap: 2px; padding: 6px; }
   .rail a { width: 42px; height: 42px; }
-  .contenu { padding-left: 14px; padding-right: 14px; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .contenu { padding-left: 14px; padding-right: 14px; padding-bottom: calc(118px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 480px) {
   .salut { font-size: 1.9rem; }
@@ -1193,27 +1193,39 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .etat-vide-titre { font: 700 1.35rem var(--police-titre); margin: 0; }
 .etat-vide-texte { color: var(--texte-2); margin: 0 0 8px; }
 
-/* Barre d'onglets iPhone */
+#ip, #pays, #reputation { scroll-margin-top: 96px; }
+/* Barre d'onglets iPhone : pilule de verre fumé transparente, bouton rond vert qui dépasse au centre */
 .barre-onglets { display: none; }
 @media (max-width: 900px) {
   .rail { display: none !important; }
   .barre-onglets {
-    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; z-index: 40; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom));
-    padding: 6px; border-radius: 26px; background: rgba(255,255,255,.82); border: 1px solid rgba(17,24,39,.08); box-shadow: 0 12px 36px rgba(17,24,39,.14);
+    display: grid; grid-template-columns: repeat(5, 1fr); align-items: end; position: fixed; z-index: 40; left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom));
+    height: 68px; padding: 0 6px 9px; border-radius: 999px;
+    background: rgba(22, 16, 38, .78); border: 1px solid rgba(255,255,255,.26);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(255,255,255,.05), 0 16px 40px rgba(10, 6, 24, .35);
   }
-  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .barre-onglets { background: rgba(255,255,255,.62); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); } }
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .barre-onglets { background: linear-gradient(180deg, rgba(52, 42, 78, .66), rgba(20, 14, 36, .74)); -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%); }
+  }
   .barre-onglets a, .barre-onglets button {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 54px; padding: 0; border-radius: 20px;
-    background: none; border: 0; box-shadow: none; color: #6b7280; font: 600 .66rem var(--police); text-decoration: none; filter: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; padding: 0; border-radius: 0;
+    background: none; border: 0; box-shadow: none; color: rgba(255,255,255,.72); font: 600 .74rem var(--police); letter-spacing: .01em; text-decoration: none; filter: none;
+    -webkit-tap-highlight-color: transparent;
   }
-  .barre-onglets [aria-current="page"] { color: #111; background: rgba(17,24,39,.07); }
+  .barre-onglets [aria-current="page"] { color: #fff; }
+  .barre-onglets [aria-current="page"] .onglet-ico .ico { stroke-width: 2.3; filter: drop-shadow(0 0 8px rgba(255,255,255,.45)); }
   .onglet-ico { position: relative; display: grid; place-items: center; }
-  .onglet-ico .ico { width: 22px; height: 22px; }
-  .barre-onglets [aria-current="page"] .onglet-ico .ico { stroke-width: 2.2; }
-  .barre-onglets .compte { position: absolute; top: -6px; right: -12px; margin: 0; min-width: 17px; height: 17px; line-height: 17px; font-size: .6rem; padding: 0 5px; }
-  [data-theme="sombre"] .barre-onglets { background: rgba(28,28,36,.7); border-color: var(--bord); }
-  [data-theme="sombre"] .barre-onglets a, [data-theme="sombre"] .barre-onglets button { color: #9ca3af; }
-  [data-theme="sombre"] .barre-onglets [aria-current="page"] { color: #fff; background: rgba(255,255,255,.12); }
+  .onglet-ico .ico { width: 26px; height: 26px; }
+  .barre-onglets .compte { position: absolute; top: -6px; right: -13px; margin: 0; min-width: 18px; height: 18px; line-height: 18px; font-size: .62rem; padding: 0 5px; background: #ff2d75; color: #fff; box-shadow: 0 0 0 2px rgba(22,16,38,.9); }
+  .onglet-central { position: relative; color: #fff !important; font-size: .8rem !important; }
+  .bouton-rond {
+    position: absolute; left: 50%; top: -30px; transform: translateX(-50%); width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle at 35% 28%, #7cf06a, #3ad43a 55%, #27b52a); color: #fff;
+    box-shadow: inset 0 2px 2px rgba(255,255,255,.45), inset 0 -3px 6px rgba(0,80,0,.25), 0 10px 26px rgba(58, 212, 58, .45);
+    transition: transform .15s ease;
+  }
+  .bouton-rond .ico { width: 30px; height: 30px; stroke-width: 2.4; }
+  .onglet-central:active .bouton-rond { transform: translateX(-50%) scale(.93); }
   .notif { padding: 12px 14px; gap: 12px; }
   .notif-actions > form, .notif-actions button { flex: 1; } .notif-actions button { width: 100%; }
 }
