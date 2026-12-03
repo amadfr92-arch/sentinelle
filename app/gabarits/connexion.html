@@ -48,5 +48,11 @@
 <script>
 const voir = document.getElementById("voir"), mdp = document.getElementById("mdp");
 if (voir) voir.addEventListener("click", () => { const v = mdp.type === "password"; mdp.type = v ? "text" : "password"; voir.setAttribute("aria-pressed", v); voir.setAttribute("aria-label", v ? "Masquer le mot de passe" : "Afficher le mot de passe"); mdp.focus(); });
+// Un seul envoi par formulaire : les envois répétés (remplissage automatique, double appui) comptaient comme des échecs.
+document.querySelectorAll("form").forEach((f) => f.addEventListener("submit", (e) => {
+  if (f.dataset.envoye) { e.preventDefault(); return; }
+  f.dataset.envoye = "1";
+  const b = f.querySelector('button[type="submit"]'); if (b) { b.disabled = true; b.textContent = "Vérification…"; }
+}));
 </script>
 </body></html>
