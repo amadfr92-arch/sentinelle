@@ -1,9 +1,9 @@
-{% from "_icones.html" import icone, jauge %}
+{% from "_icones.html" import icone, jauge, etat_vide %}
 {# Partie mesurée de la page Serveur : rechargée toutes les 1,5 s par /serveur?partiel=1. #}
 {% if not d %}
-<div class="panneau"><p class="vide-etat">Pas encore de relevé : accès à l’API Proxmox non configuré.</p></div>
+<div class="panneau">{{ etat_vide("serveur", "Serveur non relié", "Sentinelle n’a pas encore d’accès à l’API de Proxmox.", none, "", "neutre") }}</div>
 {% elif d.erreur %}
-<div class="panneau" data-k="erreur"><p class="vide-etat">{{ icone("attention") }} {{ d.erreur }} ({{ d.t|quand }}). Nouvel essai dans 5 secondes.</p></div>
+<div class="panneau" data-k="erreur">{{ etat_vide("attention", "Serveur injoignable", "Sentinelle n’arrive pas à joindre Proxmox (" ~ (d.t|quand) ~ "). Nouvel essai toutes les 1,5 seconde.", none, "", "danger") }}</div>
 {% else %}
 {% set en_marche = d.machines|selectattr("statut", "equalto", "running")|list %}
 <div class="bureau">

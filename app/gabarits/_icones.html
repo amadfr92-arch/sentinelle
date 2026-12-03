@@ -62,3 +62,13 @@
 {% macro code_http(code) -%}
 <span class="code-http c{{ (code or 0) // 100 }}{% if code == 403 %} c403{% endif %}">{{ code if code else "—" }}</span>
 {%- endmacro %}
+
+{# Écran vide ou d'erreur illustré : un grand pictogramme dans un halo, un titre, une phrase, un lien facultatif. #}
+{% macro etat_vide(ic, titre, texte, lien=none, libelle_lien="", ton="ok") -%}
+<div class="etat-vide ton-{{ ton }}">
+  <span class="etat-vide-halo" aria-hidden="true"><span class="etat-vide-ico">{{ icone(ic) }}</span></span>
+  <p class="etat-vide-titre">{{ titre }}</p>
+  <p class="etat-vide-texte">{{ texte }}</p>
+  {% if lien %}<a class="pilule-noire" href="{{ lien }}">{{ libelle_lien }}</a>{% endif %}
+</div>
+{%- endmacro %}

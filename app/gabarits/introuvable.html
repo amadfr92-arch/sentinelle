@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% from "_icones.html" import etat_vide %}
+{% block titre %}Page introuvable{% endblock %}
+{% block contenu %}
+{{ etat_vide("panne", "Page introuvable", "Cette adresse n’existe pas, ou plus. Le lien est peut-être ancien ou mal recopié.", "/", "Retour à la vue d’ensemble", "neutre") }}
+{% endblock %}

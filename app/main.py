@@ -687,14 +687,45 @@ def debloquer_pays(entree: int):
 
 # ---------- Alertes ----------
 
+FILTRES_ALERTES = {
+    "nouvelles": ("En attente", "a.statut = 'nouvelle'"),
+    "importantes": ("Importantes", "a.statut = 'nouvelle' AND a.type IN ('scan', 'connexion')"),
+    "bloquees": ("Bloquées", "a.statut = 'bloquee'"),
+    "lues": ("Lues", "a.statut = 'ignoree'"),
+    "toutes": ("Toutes", "1 = 1"),
+}
+
+
+def jour_lisible(t: int) -> str:
+    j = datetime.fromtimestamp(t).date()
+    aujourdhui = datetime.now().date()
+    ecart = (aujourdhui - j).days
+    if ecart == 0:
+        return "Aujourd’hui"
+    if ecart == 1:
+        return "Hier"
+    jours = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+    mois = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+    return f"{jours[j.weekday()].capitalize()} {j.day} {mois[j.month - 1]}"
+
+
 @app.get("/alertes", response_class=HTMLResponse)
 def alertes(request: Request, voir: str = "nouvelles"):
+    voir = voir if voir in FILTRES_ALERTES else "nouvelles"
     with db.connexion() as c:
-        sql = "SELECT a.*, s.nom AS site_nom FROM alertes a LEFT JOIN sites s ON s.id = a.site_id"
-        sql += " WHERE statut = 'nouvelle'" if voir == "nouvelles" else ""
-        lignes = [dict(l) for l in c.execute(sql + " ORDER BY derniere DESC LIMIT 300")]
+        lignes = [dict(l) for l in c.execute(
+            "SELECT a.*, s.nom AS site_nom, (SELECT pays FROM requetes r WHERE r.ip = a.ip AND pays IS NOT NULL AND pays != '' ORDER BY r.t DESC LIMIT 1) AS pays "
+            f"FROM alertes a LEFT JOIN sites s ON s.id = a.site_id WHERE {FILTRES_ALERTES[voir][1]} ORDER BY a.derniere DESC LIMIT 300")]
+        comptes = {k: c.execute(f"SELECT COUNT(*) FROM alertes a WHERE {w}").fetchone()[0] for k, (_, w) in FILTRES_ALERTES.items()}
+    groupes: list[tuple[str, list[dict]]] = []
+    for l in lignes:
+        j = jour_lisible(l["derniere"])
+        if not groupes or groupes[-1][0] != j:
+            groupes.append((j, []))
+        groupes[-1][1].append(l)
     auto = {k: db.reglage(f"auto.{k}") == "1" for k in detection.REGLES}
-    return page(request, "alertes.html", lignes=lignes, voir=voir, auto=auto, bloquees={e["cible"] for e in listes.actives()})
+    return page(request, "alertes.html", lignes=lignes, groupes=groupes, voir=voir, filtres=FILTRES_ALERTES, comptes=comptes, auto=auto,
+                bloquees={e["cible"] for e in listes.actives()})
 
 
 @app.post("/alertes/{alerte}/ignorer")
@@ -828,6 +859,16 @@ def api_pays(request: Request):
     if not isinstance(s, int):
         return s
     return Response(pays.pour_nginx(s), media_type="text/plain; charset=utf-8")
+
+
+@app.exception_handler(404)
+async def introuvable(request: Request, exc):
+    """Page introuvable : vraie page illustrée pour une personne connectée, texte court sinon."""
+    if securite.session_valide(request.cookies.get(securite.COOKIE), R) and request.method == "GET":
+        rep = page(request, "introuvable.html")
+        rep.status_code = 404
+        return rep
+    return PlainTextResponse("Introuvable.", status_code=404)
 
 
 @app.get("/sante")

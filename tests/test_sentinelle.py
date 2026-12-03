@@ -550,3 +550,19 @@ def test_sante_disques(vide):
     m = serveur.alertes(d)
     assert any("presque plein" in x for x in m) and any("3 secteur" in x for x in m)
     assert serveur.alertes(d) == []
+
+
+def test_fil_alertes_et_introuvable(connecte):
+    import time as _t
+    with db.connexion() as c:
+        c.execute("INSERT INTO sites (cle, nom, jeton_hash, cree_le) VALUES ('s','Site S','h',0)")
+        t = int(_t.time())
+        c.execute("INSERT INTO alertes (site_id, ip, type, detail, nb, premiere, derniere, statut) VALUES (1,'203.0.113.4','scan','a demandé /.env',1,?,?,'nouvelle')", (t, t))
+        c.execute("INSERT INTO alertes (site_id, ip, type, detail, nb, premiere, derniere, statut) VALUES (1,'203.0.113.5','erreurs','20 erreurs',20,?,?,'ignoree')", (t - 90000, t - 90000))
+    r = connecte.get("/alertes")
+    assert "Aujourd’hui" in r.text and "203.0.113.4" in r.text and "203.0.113.5" not in r.text
+    r = connecte.get("/alertes?voir=toutes")
+    assert "Hier" in r.text and "203.0.113.5" in r.text
+    assert "Rien ne correspond" in connecte.get("/alertes?voir=bloquees").text
+    r = connecte.get("/page-qui-nexiste-pas")
+    assert r.status_code == 404 and "Page introuvable" in r.text
