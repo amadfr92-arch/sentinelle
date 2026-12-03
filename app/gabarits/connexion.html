@@ -1,35 +1,48 @@
 {% from "_icones.html" import icone %}<!doctype html>
-<html lang="fr" data-fond="aurore"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#080d18">
+<html lang="fr" data-theme="clair"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="color-scheme" content="light"><meta name="theme-color" content="#ffffff">
 <title>Connexion · Sentinelle</title>{% include "_appli.html" %}<link rel="stylesheet" href="/static/sentinelle.css?v={{ version_css() }}"></head>
-<body>
-<div class="fond-ecran" aria-hidden="true"></div>
-<main class="ecran-connexion">
-  <div class="panneau">
-    <span class="logo" aria-hidden="true">{{ icone("bouclier") }}</span>
-    <h1>Bienvenue sur Sentinelle</h1>
-    <p class="sous">Votre infrastructure, sous surveillance.</p>
-    {% if not configure %}<div class="boite rouge">Sentinelle n’est pas configurée : SENTINELLE_MOT_DE_PASSE et SENTINELLE_SECRET manquent.</div>{% endif %}
-    {% if erreur %}<div class="boite rouge" role="alert">{{ icone("attention") }} {{ erreur }}</div>{% endif %}
+<body class="page-connexion">
+{# Fond animé : grandes taches de couleur floues qui dérivent lentement (à la manière des fonds d'iOS). #}
+<div class="fond-anime" aria-hidden="true"><i class="tache t1"></i><i class="tache t2"></i><i class="tache t3"></i><i class="tache t4"></i></div>
+<main class="connexion-centre">
+  <div class="carte-connexion">
+    <span class="logo-carre" aria-hidden="true">{{ icone("bouclier") }}</span>
+    {% if etape == "code" %}
+    <h1>Vérification</h1>
+    <p class="sous">Tapez le code à 6 chiffres affiché par votre application Authenticator</p>
+    {% else %}
+    <h1>Bon retour</h1>
+    <p class="sous">Entrez votre mot de passe pour accéder à Sentinelle</p>
+    {% endif %}
+    {% if not configure %}<div class="alerte-connexion">Sentinelle n’est pas configurée : SENTINELLE_MOT_DE_PASSE et SENTINELLE_SECRET manquent.</div>{% endif %}
+    {% if erreur %}<div class="alerte-connexion" role="alert">{{ icone("attention") }}<span>{{ erreur }}</span></div>{% endif %}
+
     {% if etape == "code" %}
     <form method="post" action="/connexion/code">
       <input type="hidden" name="suite" value="{{ suite }}">
-      <label class="champ" for="code">Code de l’application Authenticator</label>
-      <input id="code" class="code-2fa" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 \-]{6,14}" maxlength="14" required autofocus placeholder="123 456" style="margin-top:-10px">
-      <button type="submit">Valider</button>
-      <p class="note" style="margin:0;text-align:center">Téléphone perdu ? Tapez un de vos codes de secours. · <a href="/connexion">Recommencer</a></p>
+      <div class="champ-c">
+        <label for="code">Code</label>
+        <input id="code" class="code-cases" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 \-]{6,14}" maxlength="14" required autofocus placeholder="••••••">
+      </div>
+      <button type="submit" class="bouton-noir">Valider</button>
+      <div class="separateur"><span>ou</span></div>
+      <p class="aide">Téléphone perdu ? Tapez un de vos <b>codes de secours</b>.</p>
+      <p class="aide"><a href="/connexion">{{ icone("retour") }} Revenir au mot de passe</a></p>
     </form>
     {% else %}
     <form method="post" action="/connexion">
       <input type="hidden" name="suite" value="{{ suite }}">
-      <label class="champ" for="mdp">Mot de passe</label>
-      <div class="mdp" style="margin-top:-10px">
-        <input id="mdp" type="password" name="mot_de_passe" autocomplete="current-password" required autofocus>
-        <button class="bouton-icone" type="button" id="voir" aria-label="Afficher le mot de passe" aria-pressed="false">{{ icone("oeil") }}</button>
+      <div class="champ-c">
+        <label for="mdp">Mot de passe</label>
+        <div class="mdp">
+          <input id="mdp" type="password" name="mot_de_passe" autocomplete="current-password" required autofocus placeholder="••••••••">
+          <button class="voir-mdp" type="button" id="voir" aria-label="Afficher le mot de passe" aria-pressed="false">{{ icone("oeil") }}</button>
+        </div>
       </div>
-      <button type="submit">Se connecter</button>
+      <button type="submit" class="bouton-noir">Se connecter</button>
     </form>
     {% endif %}
-    <p class="pied-connexion">{{ icone("cadenas") }} Accès réservé au réseau local, au VPN et à Tailscale.</p>
+    <p class="pied-carte">{{ icone("cadenas") }} Réseau local, VPN et Tailscale seulement</p>
   </div>
 </main>
 <script>

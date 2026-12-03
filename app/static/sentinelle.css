@@ -1071,3 +1071,74 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .gpu { padding: 14px; border-radius: 18px; background: rgba(127,127,127,.06); }
 .gpu-titre { margin: 0 0 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
 .gpu .jauges { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* =====================================================================================================
+   19. Connexion (2026-12-03) : fond blanc à taches bleues floues qui dérivent lentement (façon iOS),
+   carte blanche centrée, logo carré noir, étiquettes en petites capitales, bouton noir.
+   ===================================================================================================== */
+.page-connexion { background: #fff; color: #111318; min-height: 100vh; overflow-x: hidden; font-family: "Urbanist", -apple-system, system-ui, sans-serif; }
+.fond-anime { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #ffffff; }
+.tache { position: absolute; border-radius: 50%; filter: blur(80px); opacity: .5; will-change: transform; }
+.t1 { width: 46vmax; height: 46vmax; left: 8%; top: 12%; background: radial-gradient(circle at 40% 40%, #60a5fa, #3b82f6 55%, transparent 70%); animation: derive1 22s ease-in-out infinite alternate; }
+.t2 { width: 40vmax; height: 40vmax; right: 6%; top: 4%; background: radial-gradient(circle at 50% 50%, #93c5fd, #60a5fa 50%, transparent 70%); animation: derive2 26s ease-in-out infinite alternate; }
+.t3 { width: 34vmax; height: 34vmax; left: 38%; bottom: -6%; background: radial-gradient(circle at 50% 50%, #2563eb, #3b82f6 45%, transparent 70%); opacity: .6; animation: derive3 30s ease-in-out infinite alternate; }
+.t4 { width: 28vmax; height: 28vmax; left: -6%; bottom: 4%; background: radial-gradient(circle at 50% 50%, #bfdbfe, #93c5fd 50%, transparent 70%); animation: derive4 24s ease-in-out infinite alternate; }
+@keyframes derive1 { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(14vw, 8vh) scale(1.12); } 100% { transform: translate(6vw, -6vh) scale(.94); } }
+@keyframes derive2 { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-12vw, 14vh) scale(.9); } 100% { transform: translate(-4vw, 6vh) scale(1.1); } }
+@keyframes derive3 { 0% { transform: translate(0, 0) scale(1.05); } 50% { transform: translate(-10vw, -12vh) scale(.92); } 100% { transform: translate(8vw, -4vh) scale(1.15); } }
+@keyframes derive4 { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(12vw, -10vh) scale(1.2); } }
+.connexion-centre { position: relative; z-index: 1; min-height: 100vh; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.carte-connexion {
+  width: 100%; max-width: 400px; background: rgba(255, 255, 255, .92); border: 1px solid rgba(17, 24, 39, .06); border-radius: 18px;
+  padding: 32px 30px 26px; box-shadow: 0 1px 2px rgba(17,24,39,.04), 0 24px 60px rgba(30, 64, 175, .12); text-align: center;
+  animation: apparition 520ms cubic-bezier(.2, .7, .2, 1) both;
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .carte-connexion { background: rgba(255,255,255,.82); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); } }
+.logo-carre { width: 40px; height: 40px; border-radius: 10px; background: #111; color: #fff; display: inline-grid; place-items: center; margin-bottom: 16px; }
+.logo-carre .ico { width: 20px; height: 20px; }
+.carte-connexion h1 { font: 700 1.5rem/1.2 "Urbanist", system-ui, sans-serif; letter-spacing: -.02em; color: #111318; margin: 0; }
+.carte-connexion .sous { color: #6b7280; font-size: .9rem; margin: 6px 0 24px; }
+.carte-connexion form { display: flex; flex-direction: column; gap: 16px; text-align: left; }
+.champ-c { display: flex; flex-direction: column; gap: 7px; }
+.champ-c label { font: 600 .68rem "Urbanist", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #374151; }
+.page-connexion input:not([type="hidden"]) {
+  width: 100%; min-height: 42px; padding: 0 12px; border-radius: 8px; border: 1px solid #e5e7eb; background: #fff; color: #111318;
+  font: 500 .92rem "Urbanist", system-ui, sans-serif; box-shadow: 0 1px 2px rgba(17,24,39,.04);
+}
+.page-connexion input::placeholder { color: #9ca3af; }
+.page-connexion input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .18); }
+.page-connexion .mdp { position: relative; }
+.page-connexion .mdp input { padding-right: 44px; }
+.voir-mdp { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 8px; background: none !important; border: 0; box-shadow: none !important; color: #9ca3af !important; }
+.voir-mdp[aria-pressed="true"] { color: #2563eb !important; }
+.voir-mdp .ico { width: 17px; height: 17px; }
+.bouton-noir { width: 100%; min-height: 42px; border-radius: 8px !important; background: #0b0b0c !important; color: #fff !important; font: 600 .9rem "Urbanist", system-ui, sans-serif; border: 0; box-shadow: 0 1px 2px rgba(0,0,0,.2) !important; }
+.bouton-noir:hover { background: #222 !important; }
+.code-cases { text-align: center; font: 500 1.5rem "DM Mono", ui-monospace, monospace !important; letter-spacing: .5em; min-height: 52px !important; }
+.separateur { display: flex; align-items: center; gap: 12px; color: #9ca3af; font-size: .8rem; }
+.separateur::before, .separateur::after { content: ""; flex: 1; height: 1px; background: #e5e7eb; }
+.aide { margin: 0; text-align: center; font-size: .84rem; color: #6b7280; }
+.aide a { color: #4f46e5; display: inline-flex; align-items: center; gap: 4px; }
+.aide .ico { width: 14px; height: 14px; }
+.alerte-connexion { display: flex; gap: 8px; align-items: flex-start; text-align: left; margin: -8px 0 18px; padding: 10px 12px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: .86rem; }
+.alerte-connexion .ico { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+.pied-carte { margin: 22px 0 0; font-size: .78rem; color: #6b7280; display: inline-flex; align-items: center; gap: 6px; }
+.pied-carte .ico { width: 14px; height: 14px; }
+@media (prefers-reduced-motion: reduce) { .tache { animation: none; } }
+
+/* Activation de l'Authenticator : fenêtre blanche en 2 étapes (QR code → code), comme une boîte de dialogue. */
+.fenetre-2fa { max-width: 760px; margin: 0 auto; background: #fff; color: #111318; border-radius: 14px; border: 1px solid rgba(17,24,39,.08); box-shadow: 0 24px 60px rgba(17,24,39,.12); padding: 34px 40px 26px; position: relative; }
+[data-theme="sombre"] .fenetre-2fa { background: #fff; color: #111318; }
+.fenetre-2fa h2 { font: 700 1.25rem "Urbanist", system-ui, sans-serif; color: #111318; margin: 0 0 12px; }
+.fenetre-2fa p { color: #374151; max-width: 52ch; line-height: 1.55; }
+.fenetre-2fa .qr { display: flex; justify-content: center; margin: 22px 0; background: none; padding: 0; }
+.fenetre-2fa .qr svg { width: 200px; height: 200px; }
+.fenetre-2fa .cle { background: #f3f4f6; color: #111; }
+.fenetre-bas { display: flex; justify-content: space-between; align-items: center; margin-top: 22px; }
+.fenetre-retour { width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 50%; background: none !important; color: #111 !important; border: 0; box-shadow: none !important; }
+.fenetre-retour .ico { width: 20px; height: 20px; }
+.fenetre-2fa .bouton-noir { width: auto; padding: 0 28px; border-radius: 999px !important; min-height: 44px; }
+.fenetre-2fa .etape[hidden] { display: none !important; }
+.fenetre-2fa input:not([type="hidden"]) { min-height: 52px; text-align: center; font: 500 1.5rem "DM Mono", ui-monospace, monospace; letter-spacing: .4em; max-width: 280px; margin: 8px auto 0; display: block; border-radius: 10px; border: 1px solid #e5e7eb; background: #fff; color: #111; }
+.lien-app { display: none; }
+@media (max-width: 768px) { .fenetre-2fa { padding: 26px 20px 20px; } .lien-app { display: block; margin-bottom: 8px; } }

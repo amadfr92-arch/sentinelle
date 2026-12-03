@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% from "_icones.html" import icone %}
 {% block titre %}Connexion & 2FA{% endblock %}
+{% block script %}<script>
+document.querySelector("[data-suivant]")?.addEventListener("click", () => { document.querySelector('[data-etape="1"]').hidden = true; const e2 = document.querySelector('[data-etape="2"]'); e2.hidden = false; e2.querySelector("input").focus(); });
+document.querySelector("[data-precedent]")?.addEventListener("click", () => { document.querySelector('[data-etape="2"]').hidden = true; document.querySelector('[data-etape="1"]').hidden = false; });
+</script>{% endblock %}
 {% block contenu %}
 <div class="entete"><div><h1>Connexion &amp; double authentification</h1><p class="sous">Après le mot de passe, Sentinelle demande le code à 6 chiffres de votre application Authenticator</p></div>
   {% if deux_fa %}<span class="badge ok">{{ icone("ok") }}Activée</span>{% else %}<span class="badge attention">{{ icone("attention") }}Désactivée</span>{% endif %}</div>
@@ -35,25 +39,22 @@
   </section>
 </div>
 {% elif attente %}
-<section class="panneau" aria-labelledby="t-act">
-  <div class="widget-tete"><span class="pastille-ico p-bleu">{{ icone("cadenas") }}</span><h2 id="t-act">Activer en 3 étapes</h2></div>
-  <div class="activation">
-    <div class="qr-zone">
-      <div class="qr" role="img" aria-label="QR code à scanner avec l’application Authenticator">{{ attente.qr }}</div>
-      <a class="bouton seulement-mobile-bloc" href="{{ attente.lien }}">{{ icone("plus") }}Ajouter dans mon application</a>
-    </div>
-    <ol class="etapes">
-      <li><strong>Sur ce téléphone :</strong> touchez « Ajouter dans mon application » (Microsoft Authenticator s’ouvre).<br><strong>Depuis un autre écran :</strong> scannez le QR code avec Microsoft Authenticator (« + », puis « Autre compte »).</li>
-      <li><strong>Sur le PC aussi</strong> (conseillé) : scannez le même QR code avec 2FAS ou KeePassXC, ou tapez la clé à la main :<br><code class="cle">{{ attente.secret }}</code></li>
-      <li>Tapez le code à 6 chiffres affiché par l’application :
-        <form class="ligne" method="post" action="/securite/activer" style="margin-top:10px">
-          <label class="champ">Code<input class="code-2fa" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="7" size="10" autofocus></label>
-          <button type="submit">Activer</button>
-        </form></li>
-    </ol>
+<div class="fenetre-2fa" role="dialog" aria-labelledby="t-qr">
+  <div class="etape" data-etape="1">
+    <h2 id="t-qr">Scanner le QR code</h2>
+    <p>Scannez ce QR code avec une application d’authentification comme Microsoft Authenticator. Gardez-la à portée de main : elle vous donnera un code à chaque connexion à Sentinelle.</p>
+    <div class="qr" role="img" aria-label="QR code à scanner avec l’application Authenticator">{{ attente.qr }}</div>
+    <p class="note" style="text-align:center;margin:0 auto"><span class="lien-app">Sur ce téléphone :&nbsp;<a href="{{ attente.lien }}">ajouter directement dans l’application</a></span>Sur PC, ou à la main : <code class="cle">{{ attente.secret }}</code></p>
+    <div class="fenetre-bas"><a class="fenetre-retour" href="/securite" aria-label="Retour">{{ icone("retour") }}</a><button type="button" class="bouton-noir" data-suivant>Suivant</button></div>
   </div>
-  <p class="note">Ce QR code reste valable tant que vous n’avez pas activé. Ne le montrez à personne : il permet de créer vos codes.</p>
-</section>
+  <form class="etape" data-etape="2" method="post" action="/securite/activer" hidden>
+    <h2>Saisir le code</h2>
+    <p>Tapez le code à 6 chiffres affiché maintenant par l’application. Ensuite, Sentinelle vous donnera vos codes de secours.</p>
+    <label class="visuellement-cache" for="code-activation">Code</label>
+    <input id="code-activation" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="7" placeholder="••••••">
+    <div class="fenetre-bas"><button type="button" class="fenetre-retour" data-precedent aria-label="Revenir au QR code">{{ icone("retour") }}</button><button type="submit" class="bouton-noir">Activer</button></div>
+  </form>
+</div>
 {% else %}
 <section class="panneau" aria-labelledby="t-pas">
   <div class="widget-tete"><span class="pastille-ico p-orange">{{ icone("cadenas") }}</span><h2 id="t-pas">Protégez Sentinelle avec Authenticator</h2></div>
