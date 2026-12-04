@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Sentinelle · propositions de logo et d’écran de lancement</title>
+<style>
+@font-face { font-family: "Urbanist"; src: url("../polices/urbanist-700.woff2") format("woff2"); font-weight: 700 800; }
+@font-face { font-family: "Urbanist"; src: url("../polices/urbanist-500.woff2") format("woff2"); font-weight: 500; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Urbanist, system-ui, sans-serif; background: #f4f5f7; color: #111; padding: 28px 16px 60px; }
+h1 { font-size: 1.9rem; margin: 0 0 6px; letter-spacing: -.02em; }
+.intro { color: #555; margin: 0 0 26px; max-width: 640px; }
+.grille { display: flex; flex-wrap: wrap; gap: 34px; }
+.choix { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.choix h2 { margin: 0; font-size: 1.2rem; }
+.choix p { margin: 0; color: #555; max-width: 270px; text-align: center; font-weight: 500; }
+button { font: 700 .95rem Urbanist, sans-serif; border: 0; border-radius: 999px; padding: 11px 22px; background: #111; color: #fff; cursor: pointer; }
+
+/* Téléphone de démonstration */
+.ecran { position: relative; width: 270px; height: 560px; border-radius: 42px; overflow: hidden; border: 9px solid #111; box-shadow: 0 24px 50px rgba(0,0,0,.18); background: #eef3f0; }
+.appli { position: absolute; inset: 0; padding: 56px 18px; background: linear-gradient(160deg, #dff6e8, #f3f4f8 45%, #e9e4fb); }
+.appli b { display: block; font-size: 1.5rem; margin-bottom: 18px; }
+.appli i { display: inline-block; width: calc(50% - 6px); height: 120px; border-radius: 22px; margin: 0 8px 10px 0; }
+.appli i:nth-child(2) { background: linear-gradient(#5fd88a, #178a45); } .appli i:nth-child(3) { background: linear-gradient(#5b8cff, #2c3aa8); margin-right: 0; }
+.appli i:nth-child(4) { background: linear-gradient(#e58bff, #8b2bc0); } .appli i:nth-child(5) { background: #fff; margin-right: 0; }
+
+.splash { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: radial-gradient(120% 70% at 0% 0%, #d9f7e6, transparent 60%), radial-gradient(120% 70% at 100% 100%, #e6defc, transparent 60%), #fafbfc; }
+.marque { width: 104px; height: 104px; overflow: visible; }
+.carre { fill: #111; }
+.trait { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
+.point { fill: #2fd16b; }
+.mot { font-weight: 800; font-size: 2rem; letter-spacing: -.035em; opacity: 0; }
+.mot span { color: #2fd16b; }
+
+/* Fin commune (≈ 1,7 s → 2,4 s) : le logo recule un peu puis fonce vers l'écran, le fond s'efface et l'appli apparaît. */
+.joue .splash { animation: effacer .4s ease-in 2.05s forwards; }
+.joue .marque { animation: foncer .62s cubic-bezier(.6,-0.28,.74,.05) 1.8s forwards; }
+.joue .mot { animation: mot-entre .5s cubic-bezier(.2,.8,.2,1) .8s forwards, mot-sort .2s ease-in 1.8s forwards; }
+@keyframes foncer { 0% { transform: scale(1); } 35% { transform: scale(.86); } 100% { transform: scale(22); opacity: 0; } }
+@keyframes effacer { to { opacity: 0; visibility: hidden; } }
+@keyframes mot-entre { from { opacity: 0; transform: translateY(10px); letter-spacing: .12em; } to { opacity: 1; transform: none; letter-spacing: -.035em; } }
+@keyframes mot-sort { from { opacity: 1; } to { opacity: 0; transform: scale(.94); } }
+@keyframes pop { 0% { transform: scale(0); } 70% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes apparait { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes dessin { to { stroke-dashoffset: 0; } }
+.carre, .point, .trait, .anneau { transform-box: fill-box; transform-origin: center; }
+.joue .carre { animation: apparait .45s cubic-bezier(.2,1.4,.4,1) both; }
+
+/* 1. Radar : le point s'allume, les ondes partent, comme une sentinelle qui balaie l'horizon */
+[data-v="radar"] .point { transform-origin: 30px 70px; transform-box: view-box; }
+[data-v="radar"] .trait { stroke-width: 8; stroke-dasharray: 80; stroke-dashoffset: 80; }
+.joue[data-v="radar"] .point { animation: pop .4s cubic-bezier(.2,1.4,.4,1) .3s both; }
+.joue[data-v="radar"] .o1 { animation: dessin .32s ease-out .5s forwards; }
+.joue[data-v="radar"] .o2 { animation: dessin .32s ease-out .62s forwards; }
+.joue[data-v="radar"] .o3 { animation: dessin .32s ease-out .74s forwards; }
+[data-v="radar"] .anneau { fill: none; stroke: #2fd16b; stroke-width: 3; opacity: 0; transform-origin: 30px 70px; transform-box: view-box; }
+.joue[data-v="radar"] .anneau { animation: ping .9s ease-out .45s; }
+@keyframes ping { from { opacity: .9; transform: scale(.3); } to { opacity: 0; transform: scale(2.4); } }
+
+/* 2. Œil : l'œil s'ouvre, la pupille verte regarde à gauche puis à droite */
+[data-v="oeil"] .paupiere { transform-origin: 50px 50px; transform-box: view-box; transform: scaleY(.04); }
+[data-v="oeil"] .trait { stroke-width: 7; }
+.joue[data-v="oeil"] .paupiere { animation: ouvre .45s cubic-bezier(.2,1.3,.4,1) .35s forwards; }
+.joue[data-v="oeil"] .pupille { animation: regarde .9s ease-in-out .75s; }
+@keyframes ouvre { to { transform: scaleY(1); } }
+@keyframes regarde { 0%, 100% { transform: none; } 30% { transform: translateX(-9px); } 65% { transform: translateX(9px); } }
+
+/* 3. Monogramme S : le S se trace d'un seul trait et se termine par le point vert */
+[data-v="s"] .trait { stroke-width: 10; stroke-dasharray: 160; stroke-dashoffset: 160; }
+.joue[data-v="s"] .trait { animation: dessin .6s cubic-bezier(.5,0,.3,1) .3s forwards; }
+[data-v="s"] .point { transform: scale(0); }
+.joue[data-v="s"] .point { animation: pop .35s cubic-bezier(.2,1.4,.4,1) .85s both; }
+
+@media (prefers-reduced-motion: reduce) { .joue * { animation-duration: .01s !important; animation-delay: 0s !important; } }
+</style></head>
+<body>
+<h1>Sentinelle : logo et écran de lancement</h1>
+<p class="intro">Trois propositions. Chacune dure environ 2,4 secondes : le logo s’anime, le nom apparaît, puis le logo fonce vers l’écran et laisse place à l’accueil. Appuie sur « Rejouer » pour revoir. Dis-moi laquelle tu préfères (ou ce qu’il faut changer).</p>
+<div class="grille">
+
+<section class="choix">
+  <h2>1 · Radar</h2>
+  <div class="ecran" data-v="radar">
+    <div class="appli" aria-hidden="true"><b>Bonjour, Roger</b><i></i><i></i><i></i><i></i></div>
+    <div class="splash">
+      <svg class="marque" viewBox="0 0 100 100" aria-label="Logo Sentinelle"><rect class="carre" width="100" height="100" rx="28"/>
+        <circle class="anneau" cx="30" cy="70" r="10"/>
+        <path class="trait o1" d="M30 50 A20 20 0 0 1 50 70"/><path class="trait o2" d="M30 36 A34 34 0 0 1 64 70"/><path class="trait o3" d="M30 22 A48 48 0 0 1 78 70"/>
+        <circle class="point" cx="30" cy="70" r="7.5"/></svg>
+      <div class="mot">Sentinelle<span>.</span></div>
+    </div>
+  </div>
+  <p>Le point vert s’allume et les ondes partent : la sentinelle balaie l’horizon.</p>
+  <button type="button" data-rejouer>Rejouer</button>
+</section>
+
+<section class="choix">
+  <h2>2 · Œil</h2>
+  <div class="ecran" data-v="oeil">
+    <div class="appli" aria-hidden="true"><b>Bonjour, Roger</b><i></i><i></i><i></i><i></i></div>
+    <div class="splash">
+      <svg class="marque" viewBox="0 0 100 100" aria-label="Logo Sentinelle"><rect class="carre" width="100" height="100" rx="28"/>
+        <g class="paupiere"><path class="trait" d="M15 50 Q50 18 85 50 Q50 82 15 50Z"/>
+        <g class="pupille"><circle class="point" cx="50" cy="50" r="12"/><circle cx="54" cy="45.5" r="3.4" fill="#fff"/></g></g></svg>
+      <div class="mot">Sentinelle<span>.</span></div>
+    </div>
+  </div>
+  <p>L’œil s’ouvre et regarde à gauche puis à droite : quelqu’un veille.</p>
+  <button type="button" data-rejouer>Rejouer</button>
+</section>
+
+<section class="choix">
+  <h2>3 · Monogramme S</h2>
+  <div class="ecran" data-v="s">
+    <div class="appli" aria-hidden="true"><b>Bonjour, Roger</b><i></i><i></i><i></i><i></i></div>
+    <div class="splash">
+      <svg class="marque" viewBox="0 0 100 100" aria-label="Logo Sentinelle"><rect class="carre" width="100" height="100" rx="28"/>
+        <path class="trait" d="M66 30 C58 21 34 22 34 37 C34 52 66 47 66 63 C66 77 44 80 33 70"/>
+        <circle class="point" cx="69" cy="72" r="7"/></svg>
+      <div class="mot">Sentinelle<span>.</span></div>
+    </div>
+  </div>
+  <p>Le S se trace d’un seul geste, comme une signature, et finit par le point vert.</p>
+  <button type="button" data-rejouer>Rejouer</button>
+</section>
+
+</div>
+<script>
+const jouer = (e) => { e.classList.remove("joue"); void e.offsetWidth; e.classList.add("joue"); };
+document.querySelectorAll(".ecran").forEach((e) => setTimeout(() => jouer(e), 400));
+document.querySelectorAll("[data-rejouer]").forEach((b) => b.addEventListener("click", () => jouer(b.previousElementSibling.previousElementSibling)));
+</script>
+</body></html>

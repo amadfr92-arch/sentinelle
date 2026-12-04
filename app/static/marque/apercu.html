@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Sentinelle · identité et écran de lancement (version 3)</title>
+<style>
+@font-face { font-family: "Urbanist"; src: url("../polices/urbanist-700.woff2") format("woff2"); font-weight: 700 800; }
+@font-face { font-family: "Urbanist"; src: url("../polices/urbanist-500.woff2") format("woff2"); font-weight: 500; }
+@property --r { syntax: "<length-percentage>"; inherits: false; initial-value: 0%; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Urbanist, system-ui, sans-serif; background: #f4f5f7; color: #111; padding: 28px 18px 70px; }
+main { max-width: 980px; margin: 0 auto; }
+h1 { font-size: 2rem; margin: 0 0 6px; letter-spacing: -.025em; }
+h2 { font-size: 1.3rem; margin: 40px 0 12px; letter-spacing: -.015em; }
+p { color: #444; font-weight: 500; line-height: 1.5; max-width: 680px; }
+.scene { display: flex; gap: 40px; flex-wrap: wrap; align-items: flex-start; }
+.cote { flex: 1; min-width: 260px; }
+.cote ol { padding-left: 20px; color: #333; font-weight: 500; line-height: 1.55; } .cote li { margin-bottom: 6px; }
+.cote b { color: #111; }
+.boutons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+button { font: 700 .95rem Urbanist, sans-serif; border: 0; border-radius: 999px; padding: 11px 22px; background: #111; color: #fff; cursor: pointer; }
+button.clair { background: #fff; color: #111; box-shadow: inset 0 0 0 1.5px #111; }
+
+/* Téléphone de démonstration ; derrière, une fausse page d'accueil aux couleurs de Sentinelle */
+.ecran { position: relative; width: 300px; height: 620px; border-radius: 46px; overflow: hidden; border: 10px solid #111; box-shadow: 0 26px 60px rgba(0,0,0,.2); flex: none; }
+.appli { position: absolute; inset: 0; padding: 62px 20px; background: radial-gradient(120% 60% at 0% 0%, #d6f5e3, transparent 60%), radial-gradient(120% 60% at 100% 100%, #e6defc, transparent 60%), #f6f7f9; }
+.appli b { display: block; font-size: 1.65rem; margin-bottom: 20px; letter-spacing: -.02em; }
+.appli i { display: inline-block; width: calc(50% - 6px); height: 130px; border-radius: 24px; margin: 0 8px 10px 0; }
+.appli i:nth-child(2) { background: linear-gradient(#5fd88a, #178a45); } .appli i:nth-child(3) { background: linear-gradient(#5b8cff, #2c3aa8); margin-right: 0; }
+.appli i:nth-child(4) { background: linear-gradient(#e58bff, #8b2bc0); } .appli i:nth-child(5) { background: #fff; margin-right: 0; }
+.appli { transform: scale(1.04); }
+.joue .appli { animation: arrive .6s cubic-bezier(.2,.8,.2,1) 1.3s both; }
+@keyframes arrive { from { transform: scale(1.04); } to { transform: none; } }
+
+/* Écran de lancement : même fond que l'accueil, l'icône verte au centre (exactement l'image fixe montrée par iOS) */
+.splash { --vert: #3dd672; position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; cursor: pointer;
+  background: radial-gradient(120% 60% at 0% 0%, #d6f5e3, transparent 60%), radial-gradient(120% 60% at 100% 100%, #e6defc, transparent 60%), #f6f7f9;
+  -webkit-mask: radial-gradient(circle at 50% 44%, transparent calc(var(--r) - 2px), #000 var(--r)); mask: radial-gradient(circle at 50% 44%, transparent calc(var(--r) - 2px), #000 var(--r)); }
+body.sombre .splash, body.sombre .appli { background: #0b0d12; } body.sombre .appli b { color: #fff; }
+.marque { width: 132px; height: 132px; overflow: visible; filter: drop-shadow(0 14px 26px rgba(30, 140, 70, .28)); }
+.carre { fill: var(--vert, #3dd672); transform-origin: 50px 50px; transform-box: view-box; }
+.t { transform: rotate(var(--a)); transform-origin: 50px 50px; transform-box: view-box; }
+.t line { stroke: #111; stroke-linecap: round; transform-origin: 50px var(--oy); transform-box: view-box; }
+.t.veille line { stroke: #fff; opacity: .55; }
+.mot { font-weight: 800; font-size: 2.15rem; letter-spacing: -.035em; color: #111; clip-path: inset(0 100% 0 0); }
+body.sombre .mot { color: #fff; }
+
+/* 1. Réveil (0,1 → 0,7 s) : une onde blanche fait le tour de la ronde, trait après trait, et finit sur la veilleuse. */
+.joue .t line { animation: onde .34s ease-out calc(.1s + var(--j) * 22ms) both, rayon .55s cubic-bezier(.6,0,.85,.25) 1.3s forwards; }
+@keyframes onde { 0% { stroke: #111; transform: none; } 30% { stroke: #fff; transform: scaleY(1.22); } 100% { stroke: #111; transform: none; } }
+/* 2. La veilleuse s'allume (0,62 → 1 s) : flash, halo, et l'icône « respire ». */
+.joue .t.veille line { animation: allume .5s ease-out .62s forwards, rayon .55s cubic-bezier(.6,0,.85,.25) 1.3s forwards; }
+@keyframes allume { 0% { opacity: .55; filter: none; transform: none; } 30% { opacity: 1; transform: scaleY(1.3); filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 10px #fff); } 100% { opacity: 1; transform: none; filter: drop-shadow(0 0 2.5px rgba(255,255,255,.9)); } }
+.joue .carre { animation: respire .5s cubic-bezier(.3,1.5,.5,1) .62s, grandit .6s cubic-bezier(.6,0,.85,.25) 1.3s forwards; }
+@keyframes respire { 40% { transform: scale(1.045); } }
+/* 3. Signature (0,72 → 1,2 s) : le nom se dévoile de gauche à droite, comme une plume. */
+.joue .mot { animation: signe .5s cubic-bezier(.6,0,.2,1) .72s forwards, file .18s ease-in 1.3s forwards; }
+@keyframes signe { from { clip-path: inset(0 100% 0 0); transform: translateX(-10px); } to { clip-path: inset(0 0 0 0); transform: none; } }
+@keyframes file { to { opacity: 0; transform: translateY(6px); } }
+/* 4. Ouverture (1,3 → 1,9 s) : les traits partent en rayons, l'icône s'agrandit et s'ouvre en iris sur l'accueil. */
+.joue .splash { animation: iris .6s cubic-bezier(.65,0,.35,1) 1.32s forwards; }
+@keyframes iris { 0% { --r: 0%; } 99% { --r: 120%; opacity: 1; } 100% { --r: 120%; opacity: 0; visibility: hidden; } }
+@keyframes rayon { to { transform: scaleY(4.5); opacity: 0; } }
+@keyframes grandit { to { transform: scale(3.2); opacity: 0; } }
+/* Un toucher passe directement à la fin */
+.ecran.passe .splash { animation: iris .35s cubic-bezier(.65,0,.35,1) forwards; }
+@supports not (mask: radial-gradient(#000, #000)) { .joue .splash { animation: efface .35s ease-in 1.5s forwards; } }
+@keyframes efface { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .joue .splash { animation: efface .3s ease 0.6s forwards !important; } .joue .t line, .joue .carre, .joue .appli { animation: none !important; } .joue .mot { animation: none !important; clip-path: none; } }
+
+/* Système de logo */
+.systeme { display: flex; flex-wrap: wrap; gap: 26px; align-items: flex-end; }
+.systeme figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.systeme figcaption { font-size: .85rem; color: #555; font-weight: 500; text-align: center; max-width: 150px; }
+.planche { display: grid; place-items: center; padding: 18px; border-radius: 18px; background: #fff; box-shadow: 0 1px 0 rgba(0,0,0,.05); }
+.planche.noir { background: #111; }
+.critique { background: #fff; border-radius: 20px; padding: 6px 22px 14px; }
+.critique h3 { margin: 16px 0 4px; font-size: 1.02rem; }
+.critique p { margin: 0 0 6px; }
+</style></head>
+<body><main>
+<h1>Sentinelle : identité et écran de lancement</h1>
+<p>Version 3, revue en designer. Le logo est « La ronde » (tes planches) ; l’animation a été retravaillée : plus courte, plus continue, et sans « flash » entre l’icône et l’application. Touche l’écran du téléphone pour passer l’animation.</p>
+
+<div class="scene">
+  <div class="ecran" id="tel">
+    <div class="appli" aria-hidden="true"><b>Bonjour, Roger</b><i></i><i></i><i></i><i></i></div>
+    <div class="splash" id="splash"><span id="marque"></span><div class="mot">Sentinelle</div></div>
+  </div>
+  <div class="cote">
+    <ol>
+      <li><b>0 s</b> : tu touches l’icône verte ; iOS affiche la même icône au centre (image fixe). Aucune rupture.</li>
+      <li><b>0,1 → 0,7 s · Réveil</b> : une onde blanche fait le tour de la ronde, trait après trait.</li>
+      <li><b>0,6 → 1 s · Veilleuse</b> : elle s’allume avec un halo, l’icône « respire ».</li>
+      <li><b>0,7 → 1,2 s · Signature</b> : « Sentinelle » se dévoile de gauche à droite.</li>
+      <li><b>1,3 → 1,9 s · Ouverture</b> : les traits partent en rayons et l’icône s’ouvre en iris sur l’accueil, qui se pose en douceur.</li>
+    </ol>
+    <div class="boutons"><button type="button" id="rejouer">Rejouer</button><button type="button" class="clair" id="theme">Version thème sombre</button></div>
+  </div>
+</div>
+
+<h2>Le système de logo</h2>
+<p>Comme les grandes marques, le logo s’adapte à sa taille : 24 traits quand il a de la place, 12 traits en petit (à 16–32 px, 24 traits se fondent en un cercle gris).</p>
+<div class="systeme" id="systeme"></div>
+
+<h2>Ce que j’ai changé par rapport à la version 2, et pourquoi</h2>
+<div class="critique">
+  <h3>1. Plus court : 1,9 s au lieu de 2,4 s</h3>
+  <p>Netflix peut se permettre 3 s : on l’ouvre une fois par soirée. Sentinelle, tu l’ouvres plusieurs fois par jour pour un coup d’œil. Au-delà de 2 s, une animation devient une attente. Et un toucher la passe.</p>
+  <h3>2. Le même fond que l’accueil, pas de noir</h3>
+  <p>Passer d’un écran noir à un accueil clair fait un flash, surtout la nuit. Apple recommande que l’écran de lancement ressemble au premier écran : on garde le fond menthe-lavande de Sentinelle (et un fond sombre si le thème sombre est choisi).</p>
+  <h3>3. Continuité avec l’icône</h3>
+  <p>L’animation part de l’icône verte, exactement celle que tu viens de toucher. C’est le principe de Twitter/X : l’icône « devient » l’application. Les traits ne poussent plus depuis rien : ils sont déjà là et se réveillent.</p>
+  <h3>4. Fin en iris au lieu d’un voile gris</h3>
+  <p>Dans la version 2, les rayons passaient par-dessus l’accueil avec un voile grisâtre. Ici, l’icône s’ouvre comme l’obturateur d’un appareil photo : l’accueil apparaît net, depuis le centre.</p>
+  <h3>5. Le nom dévoilé comme une signature</h3>
+  <p>L’apparition lettre par lettre avec flou est devenue un effet générique. Un dévoilement d’un seul geste, de gauche à droite, fait plus « marque ».</p>
+  <h3>6. Seulement quand il le faut</h3>
+  <p>L’animation ne se jouera qu’à l’ouverture de l’application (pas dans Safari, pas sur PC, pas en changeant de page), et une version simple (fondu) si l’iPhone a « Réduire les animations » activé.</p>
+</div>
+</main>
+<script>
+// Dessine « La ronde » : n traits, rayons extérieur/intérieur, épaisseur ; veilleuse à 30° (une heure). fond : couleur du carré ou rien.
+function ronde({ n = 24, rext = 34, rint = 21, ep = 3.6, fond = "#3dd672", encre = "#111", veille = "#fff", taille = 100, classe = "" }) {
+  const v = n / 12;  // indice du trait à 30°
+  const traits = Array.from({ length: n }, (_, k) => {
+    const j = (k - v - 1 + n) % n;  // ordre de l'onde : part juste après la veilleuse et finit sur elle
+    return `<g class="t${k === v ? " veille" : ""}" style="--a:${k * 360 / n}deg;--j:${j}"><line x1="50" y1="${50 - rext}" x2="50" y2="${50 - rint}" stroke-width="${ep}"${classe ? "" : ` stroke="${k === v ? veille : encre}" stroke-linecap="round"`} transform="${classe ? "" : `rotate(${k * 360 / n} 50 50)`}"/></g>`;
+  }).join("");
+  return `<svg class="${classe}" width="${taille}" height="${taille}" viewBox="0 0 100 100" role="img" aria-label="Sentinelle" style="--oy:${50 - rint}px">${fond ? `<rect class="carre" width="100" height="100" rx="23" fill="${fond}"/>` : ""}<g>${traits}</g></svg>`;
+}
+document.getElementById("marque").outerHTML = ronde({ classe: "marque", taille: 132 });
+// Planche du système (sans animation : rotation écrite directement dans le dessin)
+const S = (o) => ronde({ ...o, classe: "" }).replace(/class="t( veille)?" style="[^"]*"/g, "");
+const fig = (svg, legende, noir) => `<figure><div class="planche${noir ? " noir" : ""}">${svg}</div><figcaption>${legende}</figcaption></figure>`;
+document.getElementById("systeme").innerHTML = [
+  fig(S({ taille: 120 }), "Icône d’application (écran d’accueil, 1024 px)"),
+  fig(S({ fond: "", encre: "#111", veille: "#3dd672", rext: 42, rint: 26, ep: 4.4, taille: 96 }), "Logo seul sur fond clair (connexion, documents)"),
+  fig(S({ fond: "", encre: "#fff", veille: "#3dd672", rext: 42, rint: 26, ep: 4.4, taille: 96 }), "Logo seul sur fond sombre", true),
+  fig(S({ taille: 44 }), "Barre du haut (44 px)"),
+  fig(S({ n: 12, rext: 33, rint: 18, ep: 7, taille: 32 }), "Onglet du navigateur (32 px) : 12 traits"),
+  fig(S({ n: 12, rext: 33, rint: 18, ep: 7.5, taille: 16 }), "16 px"),
+].join("");
+const tel = document.getElementById("tel");
+const jouer = () => { tel.classList.remove("joue", "passe"); void tel.offsetWidth; tel.classList.add("joue"); };
+setTimeout(jouer, 500);
+document.getElementById("rejouer").addEventListener("click", jouer);
+document.getElementById("splash").addEventListener("click", () => tel.classList.add("passe"));
+document.getElementById("theme").addEventListener("click", (e) => { const s = document.body.classList.toggle("sombre"); e.target.textContent = s ? "Version thème clair" : "Version thème sombre"; jouer(); });
+</script>
+</body></html>

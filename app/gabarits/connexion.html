@@ -2,11 +2,12 @@
 <html lang="fr" data-theme="clair"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="color-scheme" content="light"><meta name="theme-color" content="#ffffff">
 <title>Connexion · Sentinelle</title>{% include "_appli.html" %}<link rel="stylesheet" href="/static/sentinelle.css?v={{ version_css() }}"></head>
 <body class="page-connexion">
+{% include "_lancement.html" %}
 {# Fond animé : grandes taches de couleur floues qui dérivent lentement (à la manière des fonds d'iOS). #}
 <div class="fond-anime" aria-hidden="true"><i class="tache t1"></i><i class="tache t2"></i><i class="tache t3"></i><i class="tache t4"></i></div>
 <main class="connexion-centre">
   <div class="carte-connexion">
-    <span class="logo-carre" aria-hidden="true">{{ icone("bouclier") }}</span>
+    <img class="logo-carre" src="/static/marque/icone.svg" width="52" height="52" alt="">
     {% if etape == "code" %}
     <h1>Vérification</h1>
     <p class="sous">Tapez le code à 6 chiffres affiché par votre application Authenticator</p>

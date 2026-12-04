@@ -833,7 +833,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 /* ---- Structure commune : barre du haut à pilules, menu vertical ---- */
 .dock, .barre-menus { display: none !important; }
 .barre-haut-t { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 14px; padding: 14px 22px; }
-.logo-tuiles { width: 40px; height: 40px; border-radius: 12px; background: #111; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 8px; flex: none; box-shadow: 0 6px 16px rgba(0,0,0,.18); }
+.logo-tuiles { width: 40px; height: 40px; border-radius: 10px; display: block; flex: none; box-shadow: 0 6px 16px rgba(30,140,70,.25); }
+.logo-tuiles img { display: block; width: 40px; height: 40px; }
 .logo-tuiles i { border-radius: 3px; background: #fff; }
 .logo-tuiles i:nth-child(2) { background: #22c55e; }
 .nom-appli { font: 700 1.05rem var(--police-titre); letter-spacing: -.01em; }
@@ -1094,7 +1095,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
   animation: apparition 520ms cubic-bezier(.2, .7, .2, 1) both;
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .carte-connexion { background: rgba(255,255,255,.82); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); } }
-.logo-carre { width: 40px; height: 40px; border-radius: 10px; background: #111; color: #fff; display: inline-grid; place-items: center; margin-bottom: 16px; }
+.logo-carre { width: 52px; height: 52px; border-radius: 12px; display: block; margin: 0 auto 16px; box-shadow: 0 10px 22px rgba(30,140,70,.28); }
 .logo-carre .ico { width: 20px; height: 20px; }
 .carte-connexion h1 { font: 700 1.5rem/1.2 "Urbanist", system-ui, sans-serif; letter-spacing: -.02em; color: #111318; margin: 0; }
 .carte-connexion .sous { color: #6b7280; font-size: .9rem; margin: 6px 0 24px; }
@@ -1265,3 +1266,42 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .liste-plus span { display: flex; flex-direction: column; font-weight: 600; }
 .liste-plus small { font-weight: 400; color: var(--texte-2); font-size: .78rem; }
 @media (prefers-reduced-motion: reduce) { .feuille-plus[open] { animation: none; } .loupe, .barre-onglets.pret .indicateur, .onglet-ico { transition: none !important; } }
+
+/* 21. Écran de lancement de l'application installée (logo « La ronde ») */
+@property --r { syntax: "<length-percentage>"; inherits: false; initial-value: 0%; }
+.lancement-ecran { display: none; }
+html.lancement, html.lancement body { overflow: hidden; }
+html.lancement .lancement-ecran {
+  display: block; position: fixed; inset: 0; z-index: 9999; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  background: radial-gradient(120% 60% at 0% 0%, #d6f5e3, transparent 60%), radial-gradient(120% 60% at 100% 100%, #e6defc, transparent 60%), #f6f7f9;
+  -webkit-mask: radial-gradient(circle at 50% 50%, transparent calc(var(--r) - 2px), #000 var(--r)); mask: radial-gradient(circle at 50% 50%, transparent calc(var(--r) - 2px), #000 var(--r));
+}
+[data-theme="sombre"] .lancement-ecran { background: #0b0d12; }
+.lancement-marque { position: absolute; left: 50%; top: 50%; width: 132px; height: 132px; margin: -66px 0 0 -66px; overflow: visible; filter: drop-shadow(0 14px 26px rgba(30,140,70,.28)); }
+.lancement-mot { position: absolute; left: 0; right: 0; top: calc(50% + 92px); text-align: center; font: 800 2.15rem "Urbanist", system-ui, sans-serif; letter-spacing: -.035em; color: #111; clip-path: inset(0 100% 0 0); }
+[data-theme="sombre"] .lancement-mot { color: #fff; }
+.lancement-ecran .carre { fill: #3dd672; transform-origin: 50px 50px; transform-box: view-box; }
+.lancement-ecran .t { transform: rotate(var(--a)); transform-origin: 50px 50px; transform-box: view-box; }
+.lancement-ecran .t line { stroke: #111; stroke-linecap: round; transform-origin: 50px var(--oy); transform-box: view-box; }
+.lancement-ecran .t.veille line { stroke: #fff; opacity: .55; }
+.lancement-ecran.joue .t line { animation: l-onde .34s ease-out calc(.1s + var(--j) * 22ms) both, l-rayon .55s cubic-bezier(.6,0,.85,.25) 1.3s forwards; }
+.lancement-ecran.joue .t.veille line { animation: l-allume .5s ease-out .62s forwards, l-rayon .55s cubic-bezier(.6,0,.85,.25) 1.3s forwards; }
+.lancement-ecran.joue .carre { animation: l-respire .5s cubic-bezier(.3,1.5,.5,1) .62s, l-grandit .6s cubic-bezier(.6,0,.85,.25) 1.3s forwards; }
+.lancement-ecran.joue .lancement-mot { animation: l-signe .5s cubic-bezier(.6,0,.2,1) .72s forwards, l-file .18s ease-in 1.3s forwards; }
+.lancement-ecran.joue { animation: l-iris .6s cubic-bezier(.65,0,.35,1) 1.32s forwards; }
+.lancement-ecran.passe { animation: l-iris .35s cubic-bezier(.65,0,.35,1) forwards !important; }
+@keyframes l-onde { 0% { stroke: #111; transform: none; } 30% { stroke: #fff; transform: scaleY(1.22); } 100% { stroke: #111; transform: none; } }
+@keyframes l-allume { 0% { opacity: .55; filter: none; transform: none; } 30% { opacity: 1; transform: scaleY(1.3); filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 10px #fff); } 100% { opacity: 1; transform: none; filter: drop-shadow(0 0 2.5px rgba(255,255,255,.9)); } }
+@keyframes l-respire { 40% { transform: scale(1.045); } }
+@keyframes l-signe { from { clip-path: inset(0 100% 0 0); transform: translateX(-10px); } to { clip-path: inset(0 0 0 0); transform: none; } }
+@keyframes l-file { to { opacity: 0; transform: translateY(6px); } }
+@keyframes l-iris { 0% { --r: 0%; } 99% { --r: 120%; opacity: 1; } 100% { --r: 120%; opacity: 0; visibility: hidden; } }
+@keyframes l-rayon { to { transform: scaleY(4.5); opacity: 0; } }
+@keyframes l-grandit { to { transform: scale(3.2); opacity: 0; } }
+@keyframes l-efface { to { opacity: 0; visibility: hidden; } }
+@supports not ((mask: radial-gradient(#000, #000)) or (-webkit-mask: radial-gradient(#000, #000))) { .lancement-ecran.joue { animation: l-efface .35s ease-in 1.5s forwards; } }
+@media (prefers-reduced-motion: reduce) {
+  .lancement-ecran.joue { animation: l-efface .3s ease .6s forwards !important; }
+  .lancement-ecran.joue .t line, .lancement-ecran.joue .carre { animation: none !important; }
+  .lancement-ecran.joue .lancement-mot { animation: none !important; clip-path: none; }
+}
