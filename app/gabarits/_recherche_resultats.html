@@ -1,0 +1,20 @@
+{% from "_icones.html" import icone %}
+{# Résultats de la recherche globale : affichés sous la barre (en direct) et sur la page /recherche. #}
+{% if r.q and not r.total %}
+<p class="rech-vide">Aucun résultat pour « {{ r.q }} ». Essayez une adresse IP, un site, un pays ou un chemin commençant par /.</p>
+{% elif r.q %}
+<div class="rech-groupes">
+  {% if r.ips %}<div class="rech-groupe"><h3>Adresses IP</h3>
+    {% for i in r.ips %}<a class="rech-item" href="/ip/{{ i.ip }}"><span class="rech-ico p-cyan">{{ icone("sites") }}</span><span class="rech-txt"><b class="mono">{{ i.pays|drapeau }} {{ i.ip }}</b><small>{{ i.nb }} visite{{ "s" if i.nb > 1 }} · {{ i.derniere|quand }}</small></span></a>{% endfor %}</div>{% endif %}
+  {% if r.sites %}<div class="rech-groupe"><h3>Sites</h3>
+    {% for s in r.sites %}<a class="rech-item" href="/site/{{ s.id }}"><span class="rech-ico p-vert">{{ icone("sites") }}</span><span class="rech-txt"><b>{{ s.nom }}</b><small>{{ s.url_controle or "—" }}</small></span></a>{% endfor %}</div>{% endif %}
+  {% if r.chemins %}<div class="rech-groupe"><h3>Chemins visités <small>7 jours</small></h3>
+    {% for c in r.chemins %}<a class="rech-item" href="/journal?chemin={{ c.uri|urlencode }}&periode=7j"><span class="rech-ico p-gris">{{ icone("journal") }}</span><span class="rech-txt"><b class="mono">{{ c.uri }}</b><small>{{ c.nb }} visite{{ "s" if c.nb > 1 }}</small></span></a>{% endfor %}</div>{% endif %}
+  {% if r.pays %}<div class="rech-groupe"><h3>Pays</h3>
+    {% for p in r.pays %}<a class="rech-item" href="/journal?pays={{ p.code }}&periode=7j"><span class="rech-ico rech-drapeau">{{ p.code|drapeau }}</span><span class="rech-txt"><b>{{ p.nom }}</b><small>Visites des 7 derniers jours</small></span></a>{% endfor %}</div>{% endif %}
+  {% if r.alertes %}<div class="rech-groupe"><h3>Alertes</h3>
+    {% for a in r.alertes %}<a class="rech-item" href="/ip/{{ a.ip }}"><span class="rech-ico p-orange">{{ icone("attention") }}</span><span class="rech-txt"><b>{{ REGLES.get(a.type, a.type) }} · <span class="mono">{{ a.ip }}</span></b><small>{{ a.detail }} · {{ a.derniere|quand }}</small></span></a>{% endfor %}</div>{% endif %}
+  {% if r.pages %}<div class="rech-groupe"><h3>Aller à</h3>
+    {% for nom, href, ic, _ in r.pages %}<a class="rech-item" href="{{ href }}"><span class="rech-ico p-violet">{{ icone(ic) }}</span><span class="rech-txt"><b>{{ nom }}</b></span></a>{% endfor %}</div>{% endif %}
+</div>
+{% endif %}

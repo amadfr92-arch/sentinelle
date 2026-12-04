@@ -1,28 +1,73 @@
 {% extends "base.html" %}
-{% from "_icones.html" import icone, code_http %}
+{% from "_icones.html" import icone, etat_vide %}
 {% block titre %}Journal{% endblock %}
 {% block contenu %}
-<div class="entete"><div><h1>Journal</h1><p class="sous">Chaque requête reçue par vos sites · {{ total }} résultat{{ "s" if total > 1 }}</p></div></div>
-<section class="panneau espace" aria-label="Filtres">
-<form class="ligne" method="get" action="/journal" role="search">
-  <label class="champ">Site<select name="site"><option value="">Tous</option>{% for s in sites %}<option value="{{ s.id }}" {% if filtres.site == s.id|string %}selected{% endif %}>{{ s.nom }}</option>{% endfor %}</select></label>
-  <label class="champ">IP<input class="mono" name="ip" value="{{ filtres.ip }}" size="16" inputmode="decimal"></label>
-  <label class="champ large">Chemin contient<input name="chemin" value="{{ filtres.chemin }}" placeholder="/wp-admin"></label>
-  <label class="champ">Réponse<select name="statut">
-    {% for v, l in [("", "Toutes"), ("2", "2xx réussies"), ("3", "3xx redirections"), ("4", "4xx erreurs"), ("403", "403 refusées"), ("5", "5xx pannes")] %}<option value="{{ v }}" {% if filtres.statut == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
-  </select></label>
-  <label class="champ">Période<select name="periode">{% for v, l in [("1h", "1 heure"), ("24h", "24 heures"), ("7j", "7 jours"), ("30j", "30 jours")] %}<option value="{{ v }}" {% if filtres.periode == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
-  <button type="submit">Filtrer</button>
-</form>
-</section>
-<section class="panneau" aria-labelledby="t-req">
-<div class="widget-tete"><span class="pastille-ico p-cyan">{{ icone("journal") }}</span><h2 id="t-req">{{ total }} requête{{ "s" if total > 1 }} <small>page {{ page_n }} sur {{ pages }}</small></h2></div>
-<div class="defile cartes-mobile"><table class="cartes">
-<thead><tr><th>Date</th><th>Site</th><th>IP</th><th>Pays</th><th>Requête</th><th class="nb">Code</th><th>Navigateur</th></tr></thead>
-<tbody>{% for l in lignes %}
-<tr {% if l.ip in bloquees %}class="bloquee"{% endif %}><td data-label="Date" class="mono doux">{{ l.t|dh }}</td><td data-label="Site">{{ l.site_nom }}</td><td data-label="IP" class="ip"><a href="/ip/{{ l.ip }}">{{ l.ip }}</a>{% if l.ip in bloquees %} <span class="badge danger">bloquée</span>{% endif %}</td><td data-label="Pays">{{ l.pays|drapeau }} {{ l.pays or "—" }}</td>
-<td data-label="Requête" class="uri"><strong>{{ l.methode }}</strong> {{ l.uri }}</td><td data-label="Code" class="nb">{{ code_http(l.statut) }}</td><td data-label="Navigateur" class="ua" title="{{ l.ua }}">{{ l.ua }}</td></tr>
-{% else %}<tr><td colspan="7" class="vide-etat">Aucune requête ne correspond.</td></tr>{% endfor %}</tbody></table></div>
-<div class="pagination">{% if page_n > 1 %}<a class="bouton discret" href="{{ lien(page_n - 1) }}">{{ icone("retour") }}Plus récentes</a>{% else %}<span></span>{% endif %}{% if page_n < pages %}<a class="bouton discret" href="{{ lien(page_n + 1) }}">Plus anciennes{{ icone("suivant") }}</a>{% endif %}</div>
-</section>
+<div class="entete">
+  <div>
+    <h1>Journal</h1>
+    <p class="sous">Chaque visite reçue par vos sites, la plus récente en haut</p>
+  </div>
+  <nav class="segments" aria-label="Période">
+    {% for k, (nom, _) in periodes.items() %}<a href="{{ lien(periode=k, page_n='') }}" {% if filtres.periode == k %}aria-current="true"{% endif %}>{{ nom }}</a>{% endfor %}
+  </nav>
+</div>
+
+<nav class="filtres-pilules" aria-label="Type de visite">
+  {% for k, (nom, _) in genres.items() %}
+  <a href="{{ lien(genre=k, page_n='') }}" {% if filtres.genre == k %}aria-current="page"{% endif %}><i class="pastille-genre g-{{ k }}" aria-hidden="true"></i>{{ nom }} <span class="compte-filtre">{{ comptes[k] }}</span></a>
+  {% endfor %}
+</nav>
+
+<details class="filtres-avances">
+  <summary>{{ icone("reglages") }}Affiner : site, adresse IP, chemin, pays</summary>
+  <form class="ligne" method="get" action="/journal" role="search">
+    <input type="hidden" name="genre" value="{{ filtres.genre }}"><input type="hidden" name="periode" value="{{ filtres.periode }}">
+    <label class="champ">Site<select name="site"><option value="">Tous</option>{% for s in sites %}<option value="{{ s.id }}" {% if filtres.site == s.id|string %}selected{% endif %}>{{ s.nom }}</option>{% endfor %}</select></label>
+    <label class="champ">Adresse IP<input class="mono" name="ip" value="{{ filtres.ip }}" size="16" inputmode="decimal" autocomplete="off"></label>
+    <label class="champ large">Le chemin contient<input name="chemin" value="{{ filtres.chemin }}" placeholder="/wp-admin" autocomplete="off"></label>
+    <label class="champ">Pays<input name="pays" value="{{ filtres.pays }}" size="3" maxlength="2" placeholder="FR" autocomplete="off" style="text-transform:uppercase"></label>
+    <button type="submit">Appliquer</button>
+  </form>
+</details>
+{% if avances %}
+<div class="puces-filtres" aria-label="Filtres actifs">
+  {% if filtres.site %}{% for s in sites if s.id|string == filtres.site %}<a href="{{ lien(site='', page_n='') }}">Site : {{ s.nom }} {{ icone("fermer") }}</a>{% endfor %}{% endif %}
+  {% if filtres.ip %}<a href="{{ lien(ip='', page_n='') }}">IP : {{ filtres.ip }} {{ icone("fermer") }}</a>{% endif %}
+  {% if filtres.chemin %}<a href="{{ lien(chemin='', page_n='') }}">Chemin : {{ filtres.chemin }} {{ icone("fermer") }}</a>{% endif %}
+  {% if filtres.pays %}<a href="{{ lien(pays='', page_n='') }}">Pays : {{ filtres.pays|upper|drapeau }} {{ filtres.pays|upper }} {{ icone("fermer") }}</a>{% endif %}
+  <a class="tout-effacer" href="/journal?genre={{ filtres.genre }}&periode={{ filtres.periode }}">Tout effacer</a>
+</div>
+{% endif %}
+
+{% if not groupes %}
+  {{ etat_vide("journal", "Aucune visite ici", "Rien ne correspond à ces filtres sur cette période. Essayez une période plus longue.", lien(periode="30j", page_n=""), "Voir les 30 derniers jours", "neutre") }}
+{% else %}
+<div class="fil fil-activite">
+  {% for jour, items in groupes %}
+  <section class="fil-jour" aria-label="{{ jour }}">
+    <h2 class="fil-titre">{{ jour }}</h2>
+    <ul class="activite-liste">
+    {% for l in items %}{% set st = l.statut or 0 %}{% set cat = "panne" if st >= 500 else ("refus" if st == 403 else ("erreur" if st >= 400 else ("redir" if st >= 300 else "ok"))) %}
+      <li class="act act-{{ cat }}{{ ' act-bloquee' if l.ip in bloquees }}">
+        <span class="act-code" title="Réponse {{ st }}">{{ st or "—" }}</span>
+        <div class="act-corps">
+          <div class="act-haut"><span class="act-req"><b>{{ l.methode }}</b> {{ l.uri }}</span><time datetime="{{ l.t }}">{{ l.t|heure }}</time></div>
+          <div class="act-meta">
+            <a class="ip" href="/ip/{{ l.ip }}">{{ l.pays|drapeau }} {{ l.ip }}</a>
+            <span>{{ l.site_nom }}</span>
+            <span class="nav-{{ l.nav_genre }}" title="{{ l.ua }}">{{ l.nav }}</span>
+            {% if l.ip in bloquees %}<span class="badge danger">{{ icone("noire") }}bloquée</span>{% endif %}
+          </div>
+        </div>
+      </li>
+    {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</div>
+<div class="pagination">
+  {% if page_n > 1 %}<a class="bouton discret" href="{{ lien(page_n=page_n - 1) }}">{{ icone("retour") }}Plus récentes</a>{% else %}<span></span>{% endif %}
+  {% if suite %}<a class="bouton discret" href="{{ lien(page_n=page_n + 1) }}">Plus anciennes{{ icone("suivant") }}</a>{% endif %}
+</div>
+{% endif %}
 {% endblock %}

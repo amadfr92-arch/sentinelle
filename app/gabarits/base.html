@@ -18,7 +18,7 @@
 {% set applis = [
   ("/", "vue", "Vue d’ensemble", "a-bleu"), ("/sites", "sites", "Sites", "a-cyan"), ("/serveur", "serveur", "Serveur", "a-violet"),
   ("/journal", "journal", "Journal", "a-gris"), ("/alertes", "alertes", "Alertes", "a-orange"), ("/liste-noire", "noire", "Liste noire", "a-rouge"),
-  ("/securite", "cadenas", "Connexion & 2FA", "a-vert"),
+  ("/securite", "cadenas", "Connexion & 2FA", "a-vert"), ("/reglages", "reglages", "Réglages", "a-gris"),
 ] %}
 {% macro actif(href) %}{% if chemin == href or (href == "/sites" and chemin.startswith("/site/")) or (href == "/journal" and chemin.startswith("/ip/")) %}aria-current="page"{% endif %}{% endmacro %}
 <div class="fond-ecran" aria-hidden="true"></div>
@@ -31,12 +31,14 @@
     {% endfor %}
   </nav>
   <div class="barre-droite">
-    <form class="recherche-pilule cache-petit" action="/journal" method="get" role="search">
-      {{ icone("oeil") }}<input name="ip" placeholder="Rechercher une IP" aria-label="Rechercher une adresse IP" inputmode="decimal"><input type="hidden" name="periode" value="7j"><kbd>↵</kbd>
+    <form class="recherche-pilule cache-petit" action="/recherche" method="get" role="search" data-recherche>
+      {{ icone("loupe") }}<input name="q" placeholder="Rechercher une IP, un site…" aria-label="Rechercher" autocomplete="off" autocapitalize="off" spellcheck="false"><kbd>/</kbd>
+      <div class="rech-deroulant" data-resultats hidden></div>
     </form>
+    <a class="rond seul-petit" href="/recherche" aria-label="Rechercher">{{ icone("loupe") }}</a>
     <span class="etat-rond {{ 'danger' if alerte_globale else 'ok' }}" role="status" title="{% if alerte_globale %}Un site est en panne{% else %}Tous les sites répondent{% endif %}"><span class="point" aria-hidden="true"></span><span class="visuellement-cache">{% if alerte_globale %}Panne en cours{% else %}Opérationnel{% endif %}</span></span>
     <a class="rond" href="/alertes" aria-label="{{ nb_alertes }} alerte{{ 's' if nb_alertes > 1 }} en attente">{{ icone("cloche") }}{% if nb_alertes %}<span class="compte">{{ nb_alertes if nb_alertes < 100 else "99+" }}</span>{% endif %}</a>
-    <a class="rond" href="/securite" aria-label="Connexion et réglages de sécurité">{{ icone("reglages") }}</a>
+    <a class="rond" href="/reglages" aria-label="Réglages">{{ icone("reglages") }}</a>
     <form method="post" action="/deconnexion" class="inline"><button class="rond" type="submit" aria-label="Se déconnecter" title="Se déconnecter">{{ icone("quitter") }}</button></form>
   </div>
 </header>
@@ -54,7 +56,7 @@
   <a href="{{ href }}" {{ actif(href) }}><span class="onglet-ico">{{ icone(ic) }}{% if href == "/alertes" and nb_alertes %}<span class="compte">{{ nb_alertes if nb_alertes < 100 else "99+" }}</span>{% endif %}</span><span>{{ nom }}</span></a>
   {% endif %}
   {% endfor %}
-  {% set dans_plus = chemin.startswith("/liste-noire") or chemin.startswith("/journal") or chemin.startswith("/ip/") or chemin.startswith("/securite") %}
+  {% set dans_plus = chemin.startswith("/liste-noire") or chemin.startswith("/journal") or chemin.startswith("/ip/") or chemin.startswith("/securite") or chemin.startswith("/reglages") or chemin.startswith("/recherche") %}
   <button type="button" data-plus {% if dans_plus %}aria-current="page"{% endif %} aria-haspopup="dialog"><span class="onglet-ico">{{ icone("menu") }}</span><span>Menu</span></button>
 </nav>
 <dialog class="feuille feuille-plus" id="feuille-plus" aria-label="Plus">
@@ -63,6 +65,7 @@
     <li><a href="/journal">{{ icone("journal") }}<span>Journal <small>chaque visite de vos sites</small></span></a></li>
     <li><a href="/liste-noire">{{ icone("noire") }}<span>Liste noire <small>adresses et pays bloqués</small></span></a></li>
     <li><a href="/securite">{{ icone("cadenas") }}<span>Connexion &amp; 2FA <small>Authenticator, connexions, audit</small></span></a></li>
+    <li><a href="/reglages">{{ icone("reglages") }}<span>Réglages <small>apparence, notifications, seuils</small></span></a></li>
   </ul>
   <form method="post" action="/deconnexion"><button class="discret" type="submit" style="width:100%">{{ icone("quitter") }}Se déconnecter</button></form>
 </dialog>
@@ -121,6 +124,44 @@
     barre.addEventListener("click", (e) => { if (e.detail) { e.preventDefault(); e.stopPropagation(); } }, true);
   }
 })();
+// Filtres en pilules qui défilent : le filtre choisi reste visible
+document.querySelectorAll(".filtres-pilules [aria-current]").forEach((a) => { const n = a.parentElement; n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; });
+// Recherche globale : résultats en direct sous la barre (et sur la page /recherche), flèches + Entrée au clavier, « / » pour y aller.
+document.querySelectorAll("[data-recherche]").forEach((f) => {
+  const champ = f.querySelector("input[name=q]");
+  const zone = f.querySelector("[data-resultats]") || document.querySelector(".rech-page[data-resultats]");
+  if (!champ || !zone) return;
+  const deroulant = zone.classList.contains("rech-deroulant");
+  let minuterie, demande = 0, choix = -1;
+  const items = () => [...zone.querySelectorAll(".rech-item")];
+  const marquer = () => items().forEach((a, i) => a.classList.toggle("choisi", i === choix));
+  champ.addEventListener("input", () => {
+    clearTimeout(minuterie);
+    minuterie = setTimeout(async () => {
+      const q = champ.value.trim(), n = ++demande;
+      if (!q) { if (deroulant) zone.hidden = true; else zone.innerHTML = ""; return; }
+      const rep = await fetch("/recherche?partiel=1&q=" + encodeURIComponent(q), { headers: { "X-Partiel": "1" } });
+      if (n !== demande || !rep.ok) return;
+      zone.innerHTML = await rep.text(); zone.hidden = false; choix = -1;
+      if (!deroulant) history.replaceState(null, "", "/recherche?q=" + encodeURIComponent(q));
+    }, 160);
+  });
+  champ.addEventListener("keydown", (e) => {
+    const l = items();
+    if (e.key === "ArrowDown" && l.length) { e.preventDefault(); choix = (choix + 1) % l.length; marquer(); }
+    else if (e.key === "ArrowUp" && l.length) { e.preventDefault(); choix = (choix - 1 + l.length) % l.length; marquer(); }
+    else if (e.key === "Enter" && choix >= 0 && l[choix]) { e.preventDefault(); location.href = l[choix].href; }
+    else if (e.key === "Escape" && deroulant) { zone.hidden = true; champ.blur(); }
+  });
+  if (deroulant) {
+    champ.addEventListener("focus", () => { if (zone.innerHTML.trim()) zone.hidden = false; });
+    document.addEventListener("click", (e) => { if (!f.contains(e.target)) zone.hidden = true; });
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "/" || e.target.matches("input, textarea, select") || e.metaKey || e.ctrlKey) return;
+  const c = document.querySelector(".recherche-pilule input"); if (c && c.offsetParent) { e.preventDefault(); c.focus(); }
+});
 // Mise à jour douce de toute la page : récupère la nouvelle version en arrière-plan et remplace seulement le contenu
 // des blocs marqués data-rafraichir (aucune page blanche, aucune animation rejouée). Les zones en direct sont exclues.
 window.rafraichirPage = async () => {

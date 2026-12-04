@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone %}
+{% block titre %}Recherche{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1>Recherche</h1><p class="sous">Une adresse IP, un site, un pays, un chemin (/wp-login.php) ou une page</p></div></div>
+<form class="rech-grande" action="/recherche" method="get" role="search" data-recherche>
+  {{ icone("loupe") }}<input name="q" value="{{ r.q }}" placeholder="Rechercher…" aria-label="Rechercher" autocomplete="off" autocapitalize="off" spellcheck="false" {% if not r.q %}autofocus{% endif %}>
+</form>
+<div class="rech-page" data-resultats>{% include "_recherche_resultats.html" %}</div>
+{% if not r.q %}
+<div class="rech-idees"><h3>Idées</h3>
+  <a href="/recherche?q=/wp-login.php">/wp-login.php</a><a href="/recherche?q=Chine">Chine</a><a href="/recherche?q=Portfolio">Portfolio</a><a href="/recherche?q=temp%C3%A9rature">température</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -11,6 +11,7 @@ import ipaddress
 import logging
 import re
 import time
+import unicodedata
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime
 from pathlib import Path
@@ -23,7 +24,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import audit, connexions, db, interface, detection, disponibilite, journaux, listes, notifications, pays, reputation, securite, serveur, totp
+from . import audit, connexions, db, interface, detection, disponibilite, journaux, listes, navigateurs, notifications, pays, reputation, securite, serveur, totp
 from .config import reglages
 
 log = logging.getLogger("sentinelle")
@@ -247,6 +248,7 @@ gabarits.env.filters["pct"] = pct
 gabarits.env.globals["courbe"] = courbe
 gabarits.env.filters["quand"] = quand
 gabarits.env.filters["dh"] = date_heure
+gabarits.env.filters["heure"] = lambda t: datetime.fromtimestamp(t).strftime("%H:%M:%S") if t else ""
 gabarits.env.filters["drapeau"] = drapeau
 gabarits.env.globals["REGLES"] = detection.REGLES
 
@@ -361,6 +363,110 @@ def page_securite(request: Request):
     if attente and not ctx["deux_fa"]:
         ctx["attente"] = {"secret": attente, "lien": totp.lien(attente), "qr": Markup(totp.qr_svg(totp.lien(attente)))}
     return page(request, "securite.html", **ctx)
+
+
+# ---------- Recherche globale ----------
+
+PAGES_RECHERCHE = [  # (nom, adresse, icône, mots-clés)
+    ("Vue d’ensemble", "/", "vue", "accueil tableau bord widgets"), ("Sites", "/sites", "sites", "disponibilite certificat temps reponse"),
+    ("Serveur", "/serveur", "serveur", "proxmox processeur memoire disque temperature gpu carte graphique vm conteneur smart"),
+    ("Journal", "/journal", "journal", "visites requetes historique"), ("Alertes", "/alertes", "alertes", "notifications suspect"),
+    ("Liste noire", "/liste-noire", "noire", "bloquer blocage pays reputation spamhaus"),
+    ("Connexion et Authenticator", "/securite", "cadenas", "2fa totp codes secours connexions audit mot de passe"),
+    ("Réglages", "/reglages", "reglages", "parametres preferences"), ("Apparence", "/reglages#apparence", "vue", "theme clair sombre couleur fond"),
+    ("Notifications Telegram", "/reglages#notifications", "cloche", "telegram resume rapport test"),
+    ("Seuils d’alerte", "/reglages#seuils", "thermo", "seuil temperature memoire disque"),
+    ("Blocage automatique", "/reglages#blocage", "noire", "automatique recidive"),
+]
+
+
+def _sans_accents(t: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
+
+
+def rechercher(q: str) -> dict:
+    q = q.strip()[:80]
+    res: dict = {"q": q, "pages": [], "ips": [], "sites": [], "pays": [], "alertes": [], "chemins": [], "total": 0}
+    if not q:
+        return res
+    n = _sans_accents(q)
+    res["pages"] = [p for p in PAGES_RECHERCHE if n in _sans_accents(p[0]) or any(m.startswith(n) for m in p[3].split())][:4]
+    depuis = int(time.time()) - 30 * 86400
+    with db.connexion() as c:
+        if re.fullmatch(r"[0-9a-fA-F.:]{2,45}", q) and not re.fullmatch(r"[a-fA-F]+", q):
+            res["ips"] = [dict(l) for l in c.execute(
+                "SELECT ip, COUNT(*) AS nb, MAX(t) AS derniere, MAX(pays) AS pays FROM requetes WHERE ip LIKE ? AND t > ? "
+                "GROUP BY ip ORDER BY derniere DESC LIMIT 6", (q + "%", depuis))]
+        motif = f"%{q}%"
+        res["sites"] = [dict(l) for l in c.execute("SELECT id, nom, url_controle FROM sites WHERE nom LIKE ? OR url_controle LIKE ? ORDER BY nom LIMIT 5", (motif, motif))]
+        res["alertes"] = [dict(l) for l in c.execute(
+            "SELECT a.id, a.ip, a.type, a.detail, a.derniere, a.statut, s.nom AS site_nom FROM alertes a LEFT JOIN sites s ON s.id = a.site_id "
+            "WHERE a.ip LIKE ? OR a.detail LIKE ? ORDER BY a.derniere DESC LIMIT 5", (q + "%", motif))]
+        if q.startswith("/") and len(q) > 1:
+            res["chemins"] = [dict(l) for l in c.execute(
+                "SELECT uri, COUNT(*) AS nb FROM requetes WHERE uri LIKE ? AND t > ? GROUP BY uri ORDER BY nb DESC LIMIT 5", (q + "%", int(time.time()) - 7 * 86400))]
+    codes = [k for k, v in pays.NOMS.items() if _sans_accents(v).startswith(n) or (len(q) == 2 and k == q.upper())]
+    res["pays"] = [{"code": k, "nom": pays.NOMS[k]} for k in codes[:4]]
+    res["total"] = sum(len(v) for k, v in res.items() if isinstance(v, list))
+    return res
+
+
+@app.get("/recherche", response_class=HTMLResponse)
+def recherche(request: Request, q: str = "", partiel: int = 0):
+    res = rechercher(q)
+    return page(request, "_recherche_resultats.html" if partiel else "recherche.html", r=res)
+
+
+# ---------- Réglages ----------
+
+@app.get("/reglages", response_class=HTMLResponse)
+def page_reglages(request: Request, ok: str = ""):
+    with db.connexion() as c:
+        nb_requetes = c.execute("SELECT COUNT(*) FROM requetes").fetchone()[0]
+        plus_ancienne = c.execute("SELECT MIN(t) FROM requetes").fetchone()[0]
+    taille = sum(p.stat().st_size for p in Path(R.base).parent.glob(Path(R.base).name + "*") if p.is_file())
+    messages = {"apparence": "Apparence enregistrée.", "notifications": "Notifications enregistrées.", "seuils": "Seuils enregistrés.",
+                "test": "Message de test envoyé sur Telegram.", "test-echec": "Telegram n’a pas accepté le message : vérifiez le jeton et le chat.",
+                "appareil": "Appareil oublié : la prochaine connexion depuis cette adresse sera de nouveau signalée."}
+    return page(request, "reglages.html", ok=messages.get(ok), themes=interface.THEMES, fonds=interface.FONDS, accents=interface.ACCENTS,
+                flous=interface.FLOUS, telegram=bool(R.telegram_jeton and R.telegram_chat),
+                resume_actif=db.reglage("notif.resume.actif", "1") == "1", rapport_actif=db.reglage("notif.rapport.actif", "1") == "1",
+                seuils=[(k, *v, serveur.seuil(k)) for k, v in serveur.SEUILS.items()], deux_fa=totp.actif(),
+                restants=totp.codes_secours_restants(), appareils=connexions.appareils(), proxmox=bool(R.proxmox_url and R.proxmox_jeton),
+                nb_requetes=nb_requetes, plus_ancienne=plus_ancienne, taille_base=taille, retention=R.retention_jours,
+                auto={k: db.reglage(f"auto.{k}") == "1" for k in detection.REGLES})
+
+
+@app.post("/reglages/apparence")
+def reglages_apparence(theme: str = Form(""), fond: str = Form(""), accent: str = Form(""), flou: str = Form("")):
+    interface.enregistrer_apparence(fond, accent, flou, theme)
+    return RedirectResponse("/reglages?ok=apparence#apparence", status_code=303)
+
+
+@app.post("/reglages/notifications")
+def reglages_notifications(resume: str = Form(""), rapport: str = Form("")):
+    db.ecrire_reglage("notif.resume.actif", "1" if resume else "0")
+    db.ecrire_reglage("notif.rapport.actif", "1" if rapport else "0")
+    return RedirectResponse("/reglages?ok=notifications#notifications", status_code=303)
+
+
+@app.post("/reglages/telegram-test")
+def reglages_telegram_test():
+    envoye = notifications.envoyer("✅ Sentinelle : message de test. Les alertes arriveront ici.", R)
+    return RedirectResponse(f"/reglages?ok={'test' if envoye else 'test-echec'}#notifications", status_code=303)
+
+
+@app.post("/reglages/seuils")
+async def reglages_seuils(request: Request):
+    formulaire = await request.form()
+    serveur.enregistrer_seuils({k: str(formulaire.get(k, "")) for k in serveur.SEUILS})
+    return RedirectResponse("/reglages?ok=seuils#seuils", status_code=303)
+
+
+@app.post("/reglages/appareil/oublier")
+def reglages_oublier(machine: str = Form(...), service: str = Form(...), compte: str = Form(...), ip: str = Form(...)):
+    connexions.oublier_appareil(machine, service, compte, ip)
+    return RedirectResponse("/reglages?ok=appareil#securite", status_code=303)
 
 
 # ---------- Personnalisation de l'interface (mode édition) ----------
@@ -534,7 +640,7 @@ def accueil(request: Request):
                 flous=interface.FLOUS, audit_dernier=audit.resume(), connexions_recentes=connexions.recentes(6),
                 series=series, pays_visites=pays_visites, themes=interface.THEMES,
                 srv=serveur.releve_recent(R), blocages_jour=blocages_jour, recentes=recentes,
-                seuils=(serveur.SEUIL_MEMOIRE, serveur.SEUIL_DISQUE, serveur.SEUIL_TEMPERATURE))
+                seuils=(serveur.seuil("memoire"), serveur.seuil("disque"), serveur.seuil("temperature")))
 
 
 # ---------- Détail d'un site ----------
@@ -567,10 +673,38 @@ def detail_site(request: Request, site_id: int, periode: str = "24h"):
 
 # ---------- Journal ----------
 
+def jour_lisible(t: int) -> str:
+    j = datetime.fromtimestamp(t).date()
+    aujourdhui = datetime.now().date()
+    ecart = (aujourdhui - j).days
+    if ecart == 0:
+        return "Aujourd’hui"
+    if ecart == 1:
+        return "Hier"
+    jours = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+    mois = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+    return f"{jours[j.weekday()].capitalize()} {j.day} {mois[j.month - 1]}"
+
+
+# Genres du journal : (libellé, condition SQL). « bloquees » est calculé à part (adresses de la liste noire).
+GENRES_JOURNAL = {
+    "tout": ("Tout", "1 = 1"),
+    "visites": ("Visites", "r.statut < 400"),
+    "refusees": ("Refusées", "r.statut = 403"),
+    "erreurs": ("Erreurs", "r.statut >= 400 AND r.statut < 500 AND r.statut != 403"),
+    "pannes": ("Pannes", "r.statut >= 500"),
+    "bloquees": ("Bloquées", None),
+}
+PERIODES = {"1h": ("1 h", 3600), "24h": ("24 h", 86400), "7j": ("7 jours", 7 * 86400), "30j": ("30 jours", 30 * 86400)}
+
+
 @app.get("/journal", response_class=HTMLResponse)
-def journal(request: Request, site: str = "", ip: str = "", chemin: str = "", statut: str = "", periode: str = "24h", page_n: int = 1):
-    secondes = {"1h": 3600, "24h": 86400, "7j": 7 * 86400, "30j": 30 * 86400}.get(periode, 86400)
-    conditions, valeurs = ["r.t > ?"], [int(time.time()) - secondes]
+def journal(request: Request, genre: str = "tout", site: str = "", ip: str = "", chemin: str = "", pays: str = "", periode: str = "24h",
+            page_n: int = 1, statut: str = ""):
+    genre = {"4": "erreurs", "403": "refusees", "5": "pannes", "2": "visites", "3": "visites"}.get(statut, genre)  # anciens liens
+    genre = genre if genre in GENRES_JOURNAL else "tout"
+    periode = periode if periode in PERIODES else "24h"
+    conditions, valeurs = ["r.t > ?"], [int(time.time()) - PERIODES[periode][1]]
     if site.isdigit():
         conditions.append("r.site_id = ?")
         valeurs.append(int(site))
@@ -580,25 +714,41 @@ def journal(request: Request, site: str = "", ip: str = "", chemin: str = "", st
     if chemin.strip():
         conditions.append("r.uri LIKE ?")
         valeurs.append(f"%{chemin.strip()}%")
-    if statut in ("2", "3", "4", "5"):
-        conditions.append("r.statut BETWEEN ? AND ?")
-        valeurs += [int(statut) * 100, int(statut) * 100 + 99]
-    elif statut == "403":
-        conditions.append("r.statut = 403")
-    par_page = 100
+    if len(pays.strip()) == 2:
+        conditions.append("r.pays = ?")
+        valeurs.append(pays.strip().upper())
+    bloquees = sorted({e["cible"] for e in listes.actives()})
+    ips_bloquees = [b for b in bloquees if "/" not in b] or [""]
+    marques = ",".join("?" * len(ips_bloquees))
+    base_where = " AND ".join(conditions)
+    genre_sql = f"r.ip IN ({marques})" if genre == "bloquees" else GENRES_JOURNAL[genre][1]
+    genre_val = ips_bloquees if genre == "bloquees" else []
+    where = f"{base_where} AND {genre_sql}"
+    par_page = 120
     page_n = max(1, page_n)
-    where = " AND ".join(conditions)
     with db.connexion() as c:
-        total = c.execute(f"SELECT COUNT(*) FROM requetes r WHERE {where}", valeurs).fetchone()[0]
+        sommes = ", ".join(f"SUM(CASE WHEN {w} THEN 1 ELSE 0 END)" for k, (_, w) in GENRES_JOURNAL.items() if w)
+        ligne = c.execute(f"SELECT {sommes}, SUM(CASE WHEN r.ip IN ({marques}) THEN 1 ELSE 0 END) FROM requetes r WHERE {base_where}",
+                          [*ips_bloquees, *valeurs]).fetchone()
+        comptes = dict(zip(list(GENRES_JOURNAL), [v or 0 for v in ligne]))
         lignes = [dict(l) for l in c.execute(
             f"SELECT r.*, s.nom AS site_nom FROM requetes r JOIN sites s ON s.id = r.site_id WHERE {where} ORDER BY r.t DESC, r.id DESC LIMIT ? OFFSET ?",
-            [*valeurs, par_page, (page_n - 1) * par_page],
+            [*valeurs, *genre_val, par_page + 1, (page_n - 1) * par_page],
         )]
-    filtres = {"site": site, "ip": ip, "chemin": chemin, "statut": statut, "periode": periode}
-    pages = max(1, (total + par_page - 1) // par_page)
-    lien = lambda n: "/journal?" + urlencode({**filtres, "page_n": n})  # noqa: E731
-    return page(request, "journal.html", lignes=lignes, total=total, filtres=filtres, sites=sites_liste(), page_n=page_n, pages=pages, lien=lien,
-                bloquees={e["cible"] for e in listes.actives()})
+    suite = len(lignes) > par_page
+    lignes = lignes[:par_page]
+    groupes: list[tuple[str, list[dict]]] = []
+    for l in lignes:
+        l["nav"], l["nav_genre"] = navigateurs.resume(l.get("ua"))
+        j = jour_lisible(l["t"])
+        if not groupes or groupes[-1][0] != j:
+            groupes.append((j, []))
+        groupes[-1][1].append(l)
+    filtres = {"genre": genre, "site": site, "ip": ip, "chemin": chemin, "pays": pays, "periode": periode}
+    lien = lambda **k: "/journal?" + urlencode({kk: vv for kk, vv in {**filtres, **k}.items() if vv})  # noqa: E731
+    avances = bool(site or ip.strip() or chemin.strip() or pays.strip())
+    return page(request, "journal.html", groupes=groupes, comptes=comptes, genres=GENRES_JOURNAL, periodes=PERIODES, filtres=filtres,
+                sites=sites_liste(), page_n=page_n, suite=suite, lien=lien, avances=avances, bloquees=set(bloquees))
 
 
 # ---------- Fiche d'une IP ----------
@@ -662,7 +812,7 @@ def reglage_reputation(actif: str = Form("0")):
 @app.get("/serveur", response_class=HTMLResponse)
 def page_serveur(request: Request, partiel: int = 0):
     d = serveur.releve_recent(R) or None
-    ctx = {"d": d, "seuils": (serveur.SEUIL_MEMOIRE, serveur.SEUIL_DISQUE, serveur.SEUIL_TEMPERATURE)}
+    ctx = {"d": d, "seuils": (serveur.seuil("memoire"), serveur.seuil("disque"), serveur.seuil("temperature"))}
     if partiel == 2:  # widget serveur de la vue d'ensemble
         return gabarits.TemplateResponse(request, "_serveur_widget.html", {**ctx, "srv": d})
     if partiel:  # seulement la partie mesurée, pour l'actualisation en direct
@@ -694,19 +844,6 @@ FILTRES_ALERTES = {
     "lues": ("Lues", "a.statut = 'ignoree'"),
     "toutes": ("Toutes", "1 = 1"),
 }
-
-
-def jour_lisible(t: int) -> str:
-    j = datetime.fromtimestamp(t).date()
-    aujourdhui = datetime.now().date()
-    ecart = (aujourdhui - j).days
-    if ecart == 0:
-        return "Aujourd’hui"
-    if ecart == 1:
-        return "Hier"
-    jours = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
-    mois = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
-    return f"{jours[j.weekday()].capitalize()} {j.day} {mois[j.month - 1]}"
 
 
 @app.get("/alertes", response_class=HTMLResponse)
@@ -747,7 +884,7 @@ async def automatique(request: Request):
     donnees = await request.form()
     for k in detection.REGLES:
         db.ecrire_reglage(f"auto.{k}", "1" if donnees.get(k) == "1" else "0")
-    return RedirectResponse("/alertes", status_code=303)
+    return RedirectResponse(retour(request, "/alertes"), status_code=303)
 
 
 # ---------- Sites ----------

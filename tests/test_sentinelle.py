@@ -566,3 +566,35 @@ def test_fil_alertes_et_introuvable(connecte):
     assert "Rien ne correspond" in connecte.get("/alertes?voir=bloquees").text
     r = connecte.get("/page-qui-nexiste-pas")
     assert r.status_code == 404 and "Page introuvable" in r.text
+
+
+def test_journal_fil_reglages_recherche(connecte):
+    import time as _t
+    from app import navigateurs, serveur
+    t = int(_t.time())
+    with db.connexion() as c:
+        c.execute("INSERT INTO sites (cle, nom, jeton_hash, cree_le) VALUES ('p','Portfolio','h',0)")
+        c.executemany("INSERT INTO requetes (site_id, t, ip, methode, uri, statut, ua, pays) VALUES (1,?,?,?,?,?,?,?)", [
+            (t - 10, "198.51.100.7", "GET", "/", 200, "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) AppleWebKit Safari/604.1", "FR"),
+            (t - 20, "203.0.113.9", "GET", "/wp-login.php", 404, "python-requests/2.31", "CN"),
+            (t - 30, "203.0.113.9", "POST", "/xmlrpc.php", 403, "Mozilla/5.0 (compatible; Googlebot/2.1)", "CN"),
+        ])
+    r = connecte.get("/journal")
+    assert "Aujourd’hui" in r.text and "/wp-login.php" in r.text and "Script Python" in r.text and "Safari · iPhone" in r.text
+    r = connecte.get("/journal?genre=refusees")
+    assert "/xmlrpc.php" in r.text and "/wp-login.php" not in r.text
+    assert "/xmlrpc.php" not in connecte.get("/journal?pays=FR").text
+    assert connecte.get("/journal?statut=4").status_code == 200  # anciens liens
+    assert navigateurs.resume("curl/8.5.0") == ("Script curl", "script")
+    # Recherche
+    assert "203.0.113.9" in connecte.get("/recherche?q=203.0&partiel=1").text
+    assert "Portfolio" in connecte.get("/recherche?q=portf&partiel=1").text
+    assert "Chine" in connecte.get("/recherche?q=chine&partiel=1").text
+    assert "/wp-login.php" in connecte.get("/recherche?q=/wp&partiel=1").text
+    assert "Seuils" in connecte.get("/recherche?q=temperature&partiel=1").text
+    # Réglages
+    assert "Seuils d’alerte" in connecte.get("/reglages").text
+    connecte.post("/reglages/seuils", data={"memoire": "80", "temperature": "150"})
+    assert serveur.seuil("memoire") == 80 and serveur.seuil("temperature") == 99
+    connecte.post("/reglages/notifications", data={"resume": "1"})
+    assert db.reglage("notif.resume.actif") == "1" and db.reglage("notif.rapport.actif") == "0"

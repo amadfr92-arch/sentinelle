@@ -182,24 +182,53 @@ def _bascule(cle: str, probleme: bool, debut: str, fin: str) -> str | None:
     return debut if probleme else fin
 
 
+# Seuils réglables depuis la page Réglages : (libellé, unité, valeur par défaut, minimum, maximum)
+SEUILS = {
+    "memoire": ("Mémoire du serveur", "%", SEUIL_MEMOIRE, 50, 99),
+    "disque": ("Disques du serveur", "%", SEUIL_DISQUE, 50, 99),
+    "temperature": ("Température du processeur", "°C", SEUIL_TEMPERATURE, 60, 99),
+    "gpu": ("Température des cartes graphiques", "°C", SEUIL_GPU, 60, 99),
+    "pool": ("Espace des VM, données", "%", SEUIL_POOL, 50, 99),
+    "pool_meta": ("Espace des VM, métadonnées", "%", SEUIL_POOL_META, 50, 99),
+}
+
+
+def seuil(nom: str) -> float:
+    _, _, defaut, mini, maxi = SEUILS[nom]
+    try:
+        v = float(db.reglage(f"seuil.{nom}", "") or defaut)
+    except ValueError:
+        return float(defaut)
+    return min(max(v, mini), maxi)
+
+
+def enregistrer_seuils(valeurs: dict[str, str]) -> None:
+    for nom, (_, _, defaut, mini, maxi) in SEUILS.items():
+        try:
+            v = min(max(float(str(valeurs.get(nom, "")).replace(",", ".")), mini), maxi)
+        except ValueError:
+            continue
+        db.ecrire_reglage(f"seuil.{nom}", "" if v == defaut else f"{v:g}")
+
+
 def alertes(d: dict | None) -> list[str]:
     if not d or d.get("erreur"):
         return []
     messages = []
     if d.get("memoire") is not None:
-        m = _bascule("memoire", d["memoire"] >= SEUIL_MEMOIRE, f"🧠 Mémoire du serveur presque pleine : {d['memoire']} %",
+        m = _bascule("memoire", d["memoire"] >= seuil("memoire"), f"🧠 Mémoire du serveur presque pleine : {d['memoire']} %",
                      f"🧠 Mémoire du serveur revenue à la normale ({d['memoire']} %)")
         messages.append(m)
     if d.get("temperature") is not None:
-        messages.append(_bascule("temperature", d["temperature"] >= SEUIL_TEMPERATURE,
+        messages.append(_bascule("temperature", d["temperature"] >= seuil("temperature"),
                                  f"🌡️ Processeur du serveur très chaud : {d['temperature']:.0f} °C",
                                  f"🌡️ Température du processeur revenue à {d['temperature']:.0f} °C"))
     for s in d["stockages"]:
-        messages.append(_bascule(f"disque.{s['nom']}", s["pct"] >= SEUIL_DISQUE, f"💾 Disque « {s['nom']} » presque plein : {s['pct']} %",
+        messages.append(_bascule(f"disque.{s['nom']}", s["pct"] >= seuil("disque"), f"💾 Disque « {s['nom']} » presque plein : {s['pct']} %",
                                  f"💾 Disque « {s['nom']} » : place libérée ({s['pct']} %)"))
     for p in d.get("pools") or []:
         nom = f"{p.get('groupe')}/{p.get('nom')}"
-        plein = (p.get("donnees") or 0) >= SEUIL_POOL or (p.get("meta") or 0) >= SEUIL_POOL_META
+        plein = (p.get("donnees") or 0) >= seuil("pool") or (p.get("meta") or 0) >= seuil("pool_meta")
         messages.append(_bascule(f"pool.{nom}", plein,
             f"💽 Espace des VM « {nom} » presque plein : données {p.get('donnees')} %, métadonnées {p.get('meta')} %. À 100 %, ses VM se bloquent.",
             f"💽 Espace des VM « {nom} » : de nouveau sous les seuils ({p.get('donnees')} %)"))
@@ -210,7 +239,7 @@ def alertes(d: dict | None) -> list[str]:
             f"🩺 Disque {dq.get('disque')} : de nouveau normal"))
     for g in d.get("gpus") or []:
         if isinstance(g.get("temp"), (int, float)):
-            messages.append(_bascule(f"gpu.{g['ou']}", g["temp"] >= SEUIL_GPU, f"🔥 {g['libelle']} très chaude : {g['temp']} °C (charge {g.get('charge')} %)",
+            messages.append(_bascule(f"gpu.{g['ou']}", g["temp"] >= seuil("gpu"), f"🔥 {g['libelle']} très chaude : {g['temp']} °C (charge {g.get('charge')} %)",
                                      f"🔥 {g['libelle']} revenue à {g['temp']} °C"))
     # Redémarrage de l'hôte : sa durée d'allumage repart de zéro (Sentinelle elle-même était alors éteinte).
     up = d.get("uptime")

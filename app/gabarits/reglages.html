@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone %}
+{% block titre %}Réglages{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1>Réglages</h1><p class="sous">Tout ce qui se règle dans Sentinelle, au même endroit</p></div></div>
+{% if ok %}<p class="bandeau-ok" role="status">{{ icone("ok") }}{{ ok }}</p>{% endif %}
+
+<div class="reglages">
+<nav class="reglages-sommaire" aria-label="Sections des réglages">
+  <a href="#apparence">{{ icone("vue") }}Apparence</a>
+  <a href="#notifications">{{ icone("cloche") }}Notifications</a>
+  <a href="#seuils">{{ icone("thermo") }}Seuils d’alerte</a>
+  <a href="#securite">{{ icone("cadenas") }}Sécurité</a>
+  <a href="#blocage">{{ icone("noire") }}Blocage automatique</a>
+  <a href="#donnees">{{ icone("disque") }}Données</a>
+</nav>
+
+<div class="reglages-sections">
+
+<section class="reglage-bloc" id="apparence" aria-labelledby="t-app">
+  <h2 id="t-app"><span class="pastille-ico p-violet">{{ icone("vue") }}</span>Apparence</h2>
+  <form method="post" action="/reglages/apparence">
+    <fieldset class="choix-groupe"><legend>Thème</legend>
+      <div class="choix-themes">{% for k, nom in themes.items() %}
+        <label class="choix-theme t-{{ k }}"><input type="radio" name="theme" value="{{ k }}" {% if apparence.theme == k %}checked{% endif %}><span class="apercu-theme" aria-hidden="true"><i></i><i></i><i></i></span><span>{{ nom }}</span></label>
+      {% endfor %}</div>
+    </fieldset>
+    <fieldset class="choix-groupe"><legend>Couleur d’accent <small>(thème sombre)</small></legend>
+      <div class="pastilles-couleur">{% for k, c in accents.items() %}<label title="{{ k }}"><input type="radio" name="accent" value="{{ k }}" {% if apparence.accent == k %}checked{% endif %}><span style="background:{{ c }}"></span><b class="visuellement-cache">{{ k }}</b></label>{% endfor %}</div>
+    </fieldset>
+    <fieldset class="choix-groupe"><legend>Fond d’écran <small>(thème sombre)</small></legend>
+      <div class="pilules-radio">{% for k, nom in fonds.items() %}<label><input type="radio" name="fond" value="{{ k }}" {% if apparence.fond == k %}checked{% endif %}><span>{{ nom }}</span></label>{% endfor %}</div>
+    </fieldset>
+    <fieldset class="choix-groupe"><legend>Effet verre</legend>
+      <div class="pilules-radio">{% for k, px in flous.items() %}<label><input type="radio" name="flou" value="{{ k }}" {% if apparence.flou == k %}checked{% endif %}><span>{{ {"leger": "Léger", "normal": "Normal", "fort": "Fort"}[k] }}</span></label>{% endfor %}</div>
+    </fieldset>
+    <div class="reglage-actions"><button type="submit">Enregistrer</button></div>
+  </form>
+  <div class="reglage-ligne">
+    <div><strong>Disposition de la vue d’ensemble</strong><p>Remet les widgets d’origine, sur ordinateur et sur téléphone.</p></div>
+    <form method="post" action="/interface/reinitialiser" onsubmit="return confirm('Remettre la vue d’ensemble d’origine ?')"><button class="discret" type="submit">Réinitialiser</button></form>
+  </div>
+</section>
+
+<section class="reglage-bloc" id="notifications" aria-labelledby="t-notif">
+  <h2 id="t-notif"><span class="pastille-ico p-cyan">{{ icone("cloche") }}</span>Notifications Telegram</h2>
+  <div class="reglage-ligne">
+    <div><strong>Liaison avec Telegram</strong><p>{% if telegram %}Reliée : les alertes partent vers votre conversation avec le robot.{% else %}Non configurée (SENTINELLE_TELEGRAM_JETON et SENTINELLE_TELEGRAM_CHAT).{% endif %}</p></div>
+    {% if telegram %}<form method="post" action="/reglages/telegram-test"><button class="discret" type="submit">Envoyer un test</button></form>{% else %}<span class="badge attention">À configurer</span>{% endif %}
+  </div>
+  <form method="post" action="/reglages/notifications">
+    <label class="reglage-ligne interrupteur"><div><strong>Résumé du matin</strong><p>Chaque jour à 7 h : visites, blocages, état des sites et du serveur.</p></div><input type="checkbox" name="resume" value="1" role="switch" {% if resume_actif %}checked{% endif %}></label>
+    <label class="reglage-ligne interrupteur"><div><strong>Rapport de la semaine</strong><p>Le dimanche à 7 h : bilan de sécurité des 7 derniers jours.</p></div><input type="checkbox" name="rapport" value="1" role="switch" {% if rapport_actif %}checked{% endif %}></label>
+    <div class="reglage-actions"><button type="submit">Enregistrer</button></div>
+  </form>
+  <p class="note">Toujours envoyées, car importantes : site en panne et retour, certificat qui expire, adresses bloquées automatiquement, connexion depuis une adresse inconnue, fichier modifié, serveur au-delà d’un seuil, redémarrage du serveur.</p>
+</section>
+
+<section class="reglage-bloc" id="seuils" aria-labelledby="t-seuils">
+  <h2 id="t-seuils"><span class="pastille-ico p-orange">{{ icone("thermo") }}</span>Seuils d’alerte du serveur</h2>
+  <p class="note">Au-delà de ces valeurs, Sentinelle vous prévient sur Telegram, puis une seconde fois quand tout redevient normal.</p>
+  <form method="post" action="/reglages/seuils" class="grille-seuils">
+    {% for k, nom, unite, defaut, mini, maxi, valeur in seuils %}
+    <label class="seuil"><span>{{ nom }}</span>
+      <span class="seuil-champ"><input type="number" name="{{ k }}" value="{{ '%g'|format(valeur) }}" min="{{ mini }}" max="{{ maxi }}" step="1" inputmode="numeric"><b>{{ unite }}</b></span>
+      <small>{% if valeur != defaut %}par défaut {{ '%g'|format(defaut) }} {{ unite }}{% else %}valeur conseillée{% endif %}</small></label>
+    {% endfor %}
+    <div class="reglage-actions"><button type="submit">Enregistrer</button></div>
+  </form>
+</section>
+
+<section class="reglage-bloc" id="securite" aria-labelledby="t-secu">
+  <h2 id="t-secu"><span class="pastille-ico p-vert">{{ icone("cadenas") }}</span>Sécurité</h2>
+  <a class="reglage-ligne lien-ligne" href="/securite">
+    <div><strong>Authenticator</strong><p>{% if deux_fa %}Activé · {{ restants }} code{{ "s" if restants > 1 }} de secours restant{{ "s" if restants > 1 }}{% else %}Désactivé : activez-le pour protéger la connexion{% endif %}</p></div>
+    <span class="badge {{ 'ok' if deux_fa else 'attention' }}">{{ "Activé" if deux_fa else "Désactivé" }}</span>{{ icone("suivant") }}
+  </a>
+  <a class="reglage-ligne lien-ligne" href="/securite#t-connexions">
+    <div><strong>Connexions récentes et audit</strong><p>Qui s’est connecté au serveur et aux sites, et le dernier audit de nuit.</p></div>{{ icone("suivant") }}
+  </a>
+  <h3 class="reglage-sous-titre">Appareils reconnus <small>{{ appareils|length }}</small></h3>
+  {% if appareils %}
+  <ul class="liste-appareils">{% for a in appareils %}
+    <li><div><strong class="mono">{{ a.ip }}</strong><p>{{ a.compte }} · {{ {"ssh": "SSH", "proxmox": "Proxmox", "sentinelle": "Sentinelle"}.get(a.service, a.service) }} sur {{ a.machine }} · depuis le {{ a.depuis|dh }}</p></div>
+      <form method="post" action="/reglages/appareil/oublier"><input type="hidden" name="machine" value="{{ a.machine }}"><input type="hidden" name="service" value="{{ a.service }}"><input type="hidden" name="compte" value="{{ a.compte }}"><input type="hidden" name="ip" value="{{ a.ip }}"><button class="discret petit" type="submit">Oublier</button></form></li>
+  {% endfor %}</ul>
+  {% else %}<p class="note">Aucun : quand Telegram signale une connexion, le bouton « C’est moi » ajoute l’appareil ici.</p>{% endif %}
+</section>
+
+<section class="reglage-bloc" id="blocage" aria-labelledby="t-bloc">
+  <h2 id="t-bloc"><span class="pastille-ico p-rouge">{{ icone("noire") }}</span>Blocage automatique</h2>
+  <form method="post" action="/alertes/automatique?retour=/reglages%23blocage">
+    {% for k, nom in REGLES.items() %}<label class="reglage-ligne interrupteur"><div><strong>{{ nom }}</strong></div><input type="checkbox" name="{{ k }}" value="1" role="switch" {% if auto[k] %}checked{% endif %}></label>{% endfor %}
+    <p class="note">24 h, puis 7 jours en cas de récidive, puis définitif. Les vrais robots de Google ou Bing ne sont jamais bloqués.</p>
+    <div class="reglage-actions"><button type="submit">Enregistrer</button></div>
+  </form>
+  <a class="reglage-ligne lien-ligne" href="/liste-noire"><div><strong>Liste noire</strong><p>Adresses et pays bloqués, listes de réputation.</p></div>{{ icone("suivant") }}</a>
+</section>
+
+<section class="reglage-bloc" id="donnees" aria-labelledby="t-donnees">
+  <h2 id="t-donnees"><span class="pastille-ico p-gris">{{ icone("disque") }}</span>Données</h2>
+  <dl class="chiffres-donnees">
+    <div><dt>Visites enregistrées</dt><dd>{{ "{:,}".format(nb_requetes).replace(",", " ") }}</dd></div>
+    <div><dt>Conservées</dt><dd>{{ retention }} jours</dd></div>
+    <div><dt>Plus ancienne</dt><dd>{{ plus_ancienne|dh if plus_ancienne else "—" }}</dd></div>
+    <div><dt>Taille de la base</dt><dd>{{ taille_base|octets }}</dd></div>
+    <div><dt>Serveur Proxmox</dt><dd>{{ "relié" if proxmox else "non relié" }}</dd></div>
+  </dl>
+  <div class="a-propos"><img src="/static/marque/icone.svg" width="44" height="44" alt=""><div><strong>Sentinelle</strong><p>Surveillance et sécurité de vos sites et de votre serveur.</p></div></div>
+</section>
+
+</div></div>
+{% endblock %}

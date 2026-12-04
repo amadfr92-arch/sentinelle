@@ -193,3 +193,14 @@ class Recepteur(asyncio.DatagramProtocol):
                 enregistrer(machine, service, ok, compte, ip, detail)
                 n += 1
         return n
+
+
+def appareils() -> list[dict]:
+    """Adresses déjà reconnues (bouton « C'est moi » de Telegram) : plus d'alerte pour elles."""
+    with db.connexion() as c:
+        return [dict(l) for l in c.execute("SELECT * FROM appareils_connus ORDER BY depuis DESC")]
+
+
+def oublier_appareil(machine: str, service: str, compte: str, ip: str) -> None:
+    with db.connexion() as c:
+        c.execute("DELETE FROM appareils_connus WHERE machine=? AND service=? AND compte=? AND ip=?", (machine, service, compte, ip))

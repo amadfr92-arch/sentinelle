@@ -185,7 +185,7 @@ def resume_a_envoyer(r: Reglages, heure: int = 7) -> str | None:
     """Le résumé, une fois par jour, à partir de l'heure donnée (heure locale du conteneur)."""
     maintenant = datetime.now()
     jour = maintenant.strftime("%Y-%m-%d")
-    if maintenant.hour < heure or db.reglage("notif.resume") == jour:
+    if db.reglage("notif.resume.actif", "1") != "1" or maintenant.hour < heure or db.reglage("notif.resume") == jour:
         return None
     db.ecrire_reglage("notif.resume", jour)
     return resume(r)
@@ -243,7 +243,7 @@ def rapport_a_envoyer(r: Reglages, jour_semaine: int = 6, heure: int = 7) -> str
     """Le rapport, une fois par semaine (dimanche par défaut, après l'heure donnée)."""
     m = datetime.now()
     cle = m.strftime("%G-%V")
-    if m.weekday() != jour_semaine or m.hour < heure or db.reglage("notif.rapport") == cle:
+    if db.reglage("notif.rapport.actif", "1") != "1" or m.weekday() != jour_semaine or m.hour < heure or db.reglage("notif.rapport") == cle:
         return None
     db.ecrire_reglage("notif.rapport", cle)
     return rapport_semaine(r)
