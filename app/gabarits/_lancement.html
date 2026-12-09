@@ -13,7 +13,7 @@
   const fin = () => { if (fini) return; fini = true; h.classList.remove("lancement"); e.remove(); };
   e.addEventListener("click", () => e.classList.add("passe"));  // un toucher passe l'animation
   e.addEventListener("animationend", (ev) => { if (ev.target === e) fin(); });
-  setTimeout(fin, 3200);  // filet de sécurité
+  setTimeout(fin, 2600);  // filet de sécurité
   requestAnimationFrame(() => e.classList.add("joue"));
 })();
 </script>

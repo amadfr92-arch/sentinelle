@@ -139,6 +139,10 @@
     barre.addEventListener("click", (e) => { if (e.detail) { e.preventDefault(); e.stopPropagation(); } }, true);
   }
 })();
+// Barre du haut : passe en verre dès que la page défile
+(() => { const h = document.querySelector(".barre-haut-t"); if (!h) return; let v = null;
+  const maj = () => { const d = scrollY > 4; if (d !== v) { v = d; h.classList.toggle("defilee", d); } };
+  addEventListener("scroll", maj, { passive: true }); maj(); })();
 // Filtres en pilules qui défilent : le filtre choisi reste visible
 document.querySelectorAll(".filtres-pilules [aria-current]").forEach((a) => { const n = a.parentElement; n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; });
 // Recherche globale : résultats en direct sous la barre (et sur la page /recherche), flèches + Entrée au clavier, « / » pour y aller.
