@@ -152,3 +152,28 @@ def temps_reponse(site_id: int, depuis: int, points: int = 48) -> list[tuple[int
 def purger(jours: int = 90) -> int:
     with db.connexion() as c:
         return c.execute("DELETE FROM controles WHERE t < ?", (int(time.time()) - jours * 86400,)).rowcount
+
+
+def barres_jours(site_id: int, jours: int = 90) -> list[dict]:
+    """Une barre par jour (heure locale), pour la page d'état : ok, partiel, panne ou vide."""
+    from datetime import datetime, timedelta
+    debut_jour = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=jours - 1)
+    debut = int(debut_jour.timestamp())
+    with db.connexion() as c:
+        lignes = c.execute("SELECT t, ok FROM controles WHERE site_id = ? AND t >= ?", (site_id, debut)).fetchall()
+    compte: dict[int, list[int]] = {}
+    for l in lignes:
+        j = (datetime.fromtimestamp(l["t"]).date() - debut_jour.date()).days
+        n = compte.setdefault(j, [0, 0])
+        n[0] += 1
+        n[1] += l["ok"]
+    resultat = []
+    for j in range(jours):
+        jour = debut_jour + timedelta(days=j)
+        n, ok = compte.get(j, (0, 0))
+        if not n:
+            resultat.append({"etat": "vide", "pct": None, "jour": jour})
+        else:
+            pct = 100.0 * ok / n
+            resultat.append({"etat": "ok" if pct >= 99.5 else ("partiel" if pct >= 90 else "panne"), "pct": pct, "jour": jour})
+    return resultat

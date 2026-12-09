@@ -24,7 +24,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import audit, connexions, db, interface, detection, disponibilite, journaux, listes, navigateurs, notifications, pays, reputation, securite, serveur, totp
+from . import audit, connexions, db, interface, detection, disponibilite, journaux, carte, listes, navigateurs, notifications, push, rapport, pays, reputation, securite, serveur, totp
 from .config import reglages
 
 log = logging.getLogger("sentinelle")
@@ -42,6 +42,8 @@ async def cycle(app: FastAPI):
     transport, recepteur = await journaux.demarrer(R.port_syslog)
     app.state.recepteur = recepteur
     connexions.initialiser()
+    push.initialiser()
+    rapport.initialiser()
     await asyncio.to_thread(detection.ranger_alertes_neutralisees)
     boucle = asyncio.get_running_loop()
     transport_cx, recepteur_cx = await boucle.create_datagram_endpoint(lambda: connexions.Recepteur(R.sources_connexions), local_addr=("0.0.0.0", R.port_connexions))
@@ -78,6 +80,9 @@ async def cycle(app: FastAPI):
                 # Serveur Proxmox : relevé et alertes.
                 for m in await asyncio.to_thread(lambda: serveur.alertes(serveur.releve(R))):
                     await asyncio.to_thread(notifications.envoyer, m, R)
+                archive = await asyncio.to_thread(rapport.archiver_mois_ecoule)
+                if archive:
+                    await asyncio.to_thread(notifications.envoyer, f"📄 Rapport de {rapport.nom_mois(archive)} prêt\nSupervision et sécurité du mois, à enregistrer en PDF depuis Sentinelle (Menu → Rapport mensuel).", R)
                 retard = await asyncio.to_thread(notifications.sauvegarde_en_retard, R)
                 if retard:
                     await asyncio.to_thread(notifications.envoyer, retard, R)
@@ -153,7 +158,7 @@ async def garde(request: Request, suite):
         return await suite(request)
     if not securite.ip_autorisee(ip, R):
         return PlainTextResponse("Accès réservé au réseau local.", status_code=403)
-    if chemin.startswith("/static/") or chemin in ("/connexion", "/connexion/code", "/manifest.webmanifest"):
+    if chemin.startswith("/static/") or chemin in ("/connexion", "/connexion/code", "/manifest.webmanifest", "/sw.js", "/statut"):
         return await suite(request)
     if not securite.session_valide(request.cookies.get(securite.COOKIE), R):
         return RedirectResponse(f"/connexion?suite={quote(str(request.url.path))}", status_code=303)
@@ -247,6 +252,7 @@ def courbe(points: list[tuple[int, float]], debut: int, fin: int, largeur: int =
     return {"ligne": ligne, "aire": aire, "graduations": graduations, "max": round(haut), "largeur": largeur, "hauteur": hauteur, "gauche": g}
 
 
+gabarits.env.filters["jour"] = lambda t: datetime.fromtimestamp(t).strftime("%d/%m/%Y") if t else ""
 gabarits.env.filters["duree"] = duree
 gabarits.env.filters["date_courte"] = lambda t: datetime.fromtimestamp(t).strftime("%d/%m/%Y") if t else "—"
 gabarits.env.filters["pct"] = pct
@@ -372,12 +378,59 @@ def page_securite(request: Request):
     return page(request, "securite.html", **ctx)
 
 
+# ---------- Page d'état (sans connexion : aucune adresse IP ni URL interne, seulement l'état des services) ----------
+
+@app.get("/statut", response_class=HTMLResponse)
+def page_statut(request: Request):
+    t = int(time.time())
+    services = []
+    for s in sites_liste():
+        if not s.get("url_controle"):
+            continue
+        e = disponibilite.etat(s["id"])
+        pct30, _ = disponibilite.disponibilite(s["id"], t - 30 * 86400)
+        pct90, _ = disponibilite.disponibilite(s["id"], t - 90 * 86400)
+        rt = disponibilite.temps_reponse(s["id"], t - 86400, points=1)
+        services.append({"nom": s["nom"], "etat": e["statut"], "depuis": e["depuis"], "pct30": pct30, "pct90": pct90,
+                         "ms": round(rt[0][1]) if rt and rt[0][1] else None, "jours": disponibilite.barres_jours(s["id"], 90),
+                         "pannes": [p for p in disponibilite.pannes(s["id"], t - 14 * 86400)]})
+    en_panne = [s for s in services if s["etat"] == "panne"]
+    incidents = sorted(((s["nom"], p) for s in services for p in s["pannes"]), key=lambda x: -x[1]["debut"])
+    return gabarits.TemplateResponse(request, "statut.html", {"services": services, "en_panne": en_panne, "incidents": incidents,
+                                                             "maintenant": t})
+
+
+# ---------- Rapport mensuel (imprimable en PDF) ----------
+
+@app.get("/rapport", response_class=HTMLResponse)
+def page_rapport(request: Request, mois: str = ""):
+    if not re.fullmatch(r"\d{4}-\d{2}", mois or ""):
+        mois = datetime.now().strftime("%Y-%m")
+    try:
+        d = rapport.obtenir(mois)
+    except ValueError:
+        return RedirectResponse("/rapport", status_code=303)
+    courant = datetime.now().strftime("%Y-%m")
+    choix = sorted(set(rapport.archives()) | {courant}, reverse=True)
+    return page(request, "rapport.html", r=d, choix=choix)
+
+
+# ---------- Carte du monde ----------
+
+@app.get("/carte", response_class=HTMLResponse)
+def page_carte(request: Request, periode: str = "7j"):
+    periode = periode if periode in PERIODES else "7j"
+    return page(request, "carte.html", d=carte.donnees(PERIODES[periode][1]), periode=periode, periodes=PERIODES)
+
+
 # ---------- Recherche globale ----------
 
 PAGES_RECHERCHE = [  # (nom, adresse, icône, mots-clés)
     ("Vue d’ensemble", "/", "vue", "accueil tableau bord widgets"), ("Sites", "/sites", "sites", "disponibilite certificat temps reponse"),
     ("Serveur", "/serveur", "serveur", "proxmox processeur memoire disque temperature gpu carte graphique vm conteneur smart"),
     ("Journal", "/journal", "journal", "visites requetes historique"), ("Alertes", "/alertes", "alertes", "notifications suspect"),
+    ("Carte du monde", "/carte", "sites", "pays attaques monde origine"),
+    ("Rapport mensuel", "/rapport", "liste", "pdf rapport mois bilan imprimer"),
     ("Liste noire", "/liste-noire", "noire", "bloquer blocage pays reputation spamhaus"),
     ("Connexion et Authenticator", "/securite", "cadenas", "2fa totp codes secours connexions audit mot de passe"),
     ("Réglages", "/reglages", "reglages", "parametres preferences"), ("Apparence", "/reglages#apparence", "vue", "theme clair sombre couleur fond"),
@@ -424,6 +477,45 @@ def recherche(request: Request, q: str = "", partiel: int = 0):
     return page(request, "_recherche_resultats.html" if partiel else "recherche.html", r=res)
 
 
+# ---------- Notifications de l'iPhone (Web Push) ----------
+
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(ICI / "static" / "sw.js", media_type="text/javascript",
+                        headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"})
+
+
+@app.post("/push/abonner")
+async def push_abonner(request: Request):
+    try:
+        corps = await request.json()
+        push.abonner(corps.get("abonnement") or {}, str(corps.get("appareil") or ""))
+    except (ValueError, AttributeError):
+        return JSONResponse({"ok": False}, status_code=400)
+    return {"ok": True}
+
+
+@app.post("/push/desabonner")
+async def push_desabonner(request: Request):
+    try:
+        push.desabonner(str((await request.json()).get("endpoint") or ""))
+    except ValueError:
+        return JSONResponse({"ok": False}, status_code=400)
+    return {"ok": True}
+
+
+@app.post("/push/test")
+def push_test():
+    n = push.envoyer("✅ Sentinelle\nLes alertes arriveront ici, comme celle-ci.", R, "/reglages#notifications")
+    return {"ok": n > 0, "envoyes": n}
+
+
+@app.post("/push/oublier")
+def push_oublier(endpoint: str = Form(...)):
+    push.desabonner(endpoint)
+    return RedirectResponse("/reglages?ok=appareil-push#notifications", status_code=303)
+
+
 # ---------- Réglages ----------
 
 @app.get("/reglages", response_class=HTMLResponse)
@@ -434,14 +526,17 @@ def page_reglages(request: Request, ok: str = ""):
     taille = sum(p.stat().st_size for p in Path(R.base).parent.glob(Path(R.base).name + "*") if p.is_file())
     messages = {"apparence": "Apparence enregistrée.", "notifications": "Notifications enregistrées.", "seuils": "Seuils enregistrés.",
                 "test": "Message de test envoyé sur Telegram.", "test-echec": "Telegram n’a pas accepté le message : vérifiez le jeton et le chat.",
-                "appareil": "Appareil oublié : la prochaine connexion depuis cette adresse sera de nouveau signalée."}
+                "appareil": "Appareil oublié : la prochaine connexion depuis cette adresse sera de nouveau signalée.",
+                "appareil-push": "Cet appareil ne recevra plus les notifications."}
     return page(request, "reglages.html", ok=messages.get(ok), themes=interface.THEMES, fonds=interface.FONDS, accents=interface.ACCENTS,
                 flous=interface.FLOUS, telegram=bool(R.telegram_jeton and R.telegram_chat),
                 resume_actif=db.reglage("notif.resume.actif", "1") == "1", rapport_actif=db.reglage("notif.rapport.actif", "1") == "1",
                 seuils=[(k, *v, serveur.seuil(k)) for k, v in serveur.SEUILS.items()], deux_fa=totp.actif(),
                 restants=totp.codes_secours_restants(), appareils=connexions.appareils(), proxmox=bool(R.proxmox_url and R.proxmox_jeton),
                 nb_requetes=nb_requetes, plus_ancienne=plus_ancienne, taille_base=taille, retention=R.retention_jours,
-                auto={k: db.reglage(f"auto.{k}") == "1" for k in detection.REGLES}, sauvegarde=notifications.derniere_sauvegarde(R))
+                auto={k: db.reglage(f"auto.{k}") == "1" for k in detection.REGLES}, sauvegarde=notifications.derniere_sauvegarde(R),
+                push_cle=push.cle_publique(R), push_appareils=push.abonnements(),
+                telegram_actif=db.reglage("notif.telegram.actif", "1") == "1", push_actif=db.reglage("notif.push.actif", "1") == "1")
 
 
 @app.post("/reglages/apparence")
@@ -451,7 +546,9 @@ def reglages_apparence(theme: str = Form(""), fond: str = Form(""), accent: str 
 
 
 @app.post("/reglages/notifications")
-def reglages_notifications(resume: str = Form(""), rapport: str = Form("")):
+def reglages_notifications(resume: str = Form(""), rapport: str = Form(""), telegram: str = Form(""), iphone: str = Form("")):
+    db.ecrire_reglage("notif.telegram.actif", "1" if telegram else "0")
+    db.ecrire_reglage("notif.push.actif", "1" if iphone else "0")
     db.ecrire_reglage("notif.resume.actif", "1" if resume else "0")
     db.ecrire_reglage("notif.rapport.actif", "1" if rapport else "0")
     return RedirectResponse("/reglages?ok=notifications#notifications", status_code=303)
@@ -459,7 +556,7 @@ def reglages_notifications(resume: str = Form(""), rapport: str = Form("")):
 
 @app.post("/reglages/telegram-test")
 def reglages_telegram_test():
-    envoye = notifications.envoyer("✅ Sentinelle : message de test. Les alertes arriveront ici.", R)
+    envoye = notifications.envoyer_telegram("✅ Sentinelle : message de test. Les alertes arriveront ici.", R)
     return RedirectResponse(f"/reglages?ok={'test' if envoye else 'test-echec'}#notifications", status_code=303)
 
 
@@ -645,7 +742,7 @@ def accueil(request: Request):
     return page(request, "accueil.html", sites=sites, alertes=alertes, top=top, bloquees=bloquees, resume=resume,
                 dispositions=dispositions, catalogue=interface.WIDGETS, fonds=interface.FONDS, accents=interface.ACCENTS,
                 flous=interface.FLOUS, audit_dernier=audit.resume(), connexions_recentes=connexions.recentes(6),
-                series=series, pays_visites=pays_visites, themes=interface.THEMES,
+                series=series, pays_visites=pays_visites, carte_jour=carte.donnees(86400), themes=interface.THEMES,
                 srv=serveur.releve_recent(R), blocages_jour=blocages_jour, recentes=recentes,
                 seuils=(serveur.seuil("memoire"), serveur.seuil("disque"), serveur.seuil("temperature")))
 

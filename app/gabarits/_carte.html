@@ -1,0 +1,13 @@
+{# Carte du monde : pays teintés selon le nombre de visites, cercle par pays (taille = visites),
+   halo rouge = visites refusées ou alertes, pays bloqués hachurés. d = carte.donnees(). #}
+{% macro carte(d, cle="c") -%}
+<svg class="carte-monde" viewBox="0 0 {{ d.largeur }} {{ d.hauteur }}" role="img" aria-label="Carte des visites : {{ d.pays|length }} pays, {{ d.menaces }} menaces">
+  <defs><pattern id="hach-{{ cle }}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" class="hach-fond"/><line x1="0" y1="0" x2="0" y2="5" class="hach-trait"/></pattern></defs>
+  <style>{% for p in d.pays %}#carte-{{ cle }} [data-p="{{ p.code }}"]{--i:{{ p.intensite or 0 }}}{% endfor %}{% for b in d.bloques %}#carte-{{ cle }} [data-p="{{ b }}"]{fill:url(#hach-{{ cle }})}{% endfor %}</style>
+  <g id="carte-{{ cle }}">{% include "_carte_monde.html" %}</g>
+  <g class="points">{% for p in d.points %}
+    {% if p.menace %}<circle class="pt-menace" cx="{{ p.x }}" cy="{{ p.y }}" r="{{ p.rm }}"/>{% endif %}
+    <circle class="pt-visite" cx="{{ p.x }}" cy="{{ p.y }}" r="{{ p.r }}"><title>{{ p.code }}</title></circle>
+  {% endfor %}</g>
+</svg>
+{%- endmacro %}

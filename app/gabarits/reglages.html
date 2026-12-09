@@ -43,12 +43,24 @@
 </section>
 
 <section class="reglage-bloc" id="notifications" aria-labelledby="t-notif">
-  <h2 id="t-notif"><span class="pastille-ico p-cyan">{{ icone("cloche") }}</span>Notifications Telegram</h2>
+  <h2 id="t-notif"><span class="pastille-ico p-cyan">{{ icone("cloche") }}</span>Notifications</h2>
+  <div class="reglage-ligne" id="push-bloc" data-cle="{{ push_cle }}">
+    <div><strong>Notifications sur cet appareil</strong><p id="push-etat">Vérification…</p></div>
+    <div class="push-boutons"><button type="button" id="push-activer" hidden>Activer</button><button type="button" class="discret" id="push-test" hidden>Envoyer un test</button></div>
+  </div>
+  {% if push_appareils %}
+  <ul class="liste-appareils">{% for a in push_appareils %}
+    <li><div><strong>{{ a.appareil or "Appareil" }}</strong><p>abonné {{ a.cree_le|quand }}{% if a.dernier_envoi %} · dernière notification {{ a.dernier_envoi|quand }}{% endif %}{% if a.echecs %} · {{ a.echecs }} échec{{ "s" if a.echecs > 1 }}{% endif %}</p></div>
+      <form method="post" action="/push/oublier"><input type="hidden" name="endpoint" value="{{ a.endpoint }}"><button class="discret petit" type="submit">Retirer</button></form></li>
+  {% endfor %}</ul>
+  {% endif %}
   <div class="reglage-ligne">
     <div><strong>Liaison avec Telegram</strong><p>{% if telegram %}Reliée : les alertes partent vers votre conversation avec le robot.{% else %}Non configurée (SENTINELLE_TELEGRAM_JETON et SENTINELLE_TELEGRAM_CHAT).{% endif %}</p></div>
     {% if telegram %}<form method="post" action="/reglages/telegram-test"><button class="discret" type="submit">Envoyer un test</button></form>{% else %}<span class="badge attention">À configurer</span>{% endif %}
   </div>
   <form method="post" action="/reglages/notifications">
+    <label class="reglage-ligne interrupteur"><div><strong>Alertes sur l’iPhone</strong><p>Notifications de l’application installée (appareils ci-dessus).</p></div><input type="checkbox" name="iphone" value="1" role="switch" {% if push_actif %}checked{% endif %}></label>
+    <label class="reglage-ligne interrupteur"><div><strong>Alertes sur Telegram</strong><p>Avec les boutons « Débloquer » et « C’est moi ».</p></div><input type="checkbox" name="telegram" value="1" role="switch" {% if telegram_actif %}checked{% endif %}></label>
     <label class="reglage-ligne interrupteur"><div><strong>Résumé du matin</strong><p>Chaque jour à 7 h : visites, blocages, état des sites et du serveur.</p></div><input type="checkbox" name="resume" value="1" role="switch" {% if resume_actif %}checked{% endif %}></label>
     <label class="reglage-ligne interrupteur"><div><strong>Rapport de la semaine</strong><p>Le dimanche à 7 h : bilan de sécurité des 7 derniers jours.</p></div><input type="checkbox" name="rapport" value="1" role="switch" {% if rapport_actif %}checked{% endif %}></label>
     <div class="reglage-actions"><button type="submit">Enregistrer</button></div>
@@ -113,3 +125,40 @@
 
 </div></div>
 {% endblock %}
+{% block script %}<script>
+// Notifications de l'iPhone : iOS ne les permet que dans l'application installée (écran d'accueil), après un appui sur « Activer ».
+(async () => {
+  const bloc = document.getElementById("push-bloc"), etat = document.getElementById("push-etat");
+  const activer = document.getElementById("push-activer"), test = document.getElementById("push-test");
+  const app = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    etat.textContent = app ? "Cet appareil ne gère pas les notifications." : "Ouvrez Sentinelle depuis l’icône de l’écran d’accueil pour les activer (iPhone : Safari → Partager → Sur l’écran d’accueil).";
+    return;
+  }
+  const enr = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+  const b64 = (t) => { const p = "=".repeat((4 - t.length % 4) % 4), s = atob((t + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(s, (c) => c.charCodeAt(0)); };
+  const nom = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? "Android" : /Mac/.test(u) ? "Mac" : /Windows/.test(u) ? "PC Windows" : "Appareil"; };
+  const afficher = async () => {
+    const abo = await enr.pushManager.getSubscription();
+    if (Notification.permission === "denied") { etat.textContent = "Refusées pour cette app : Réglages de l’iPhone → Notifications → Sentinelle."; activer.hidden = true; test.hidden = true; return; }
+    if (abo) { etat.textContent = "Activées sur cet appareil."; activer.hidden = true; test.hidden = false; }
+    else { etat.textContent = "Désactivées sur cet appareil."; activer.hidden = false; test.hidden = true; }
+  };
+  activer.addEventListener("click", async () => {
+    activer.disabled = true;
+    try {
+      if (await Notification.requestPermission() !== "granted") { await afficher(); return; }
+      const abo = await enr.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(bloc.dataset.cle) });
+      const r = await fetch("/push/abonner", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ abonnement: abo.toJSON(), appareil: nom() }) });
+      if (!r.ok) throw new Error();
+      location.href = "/reglages#notifications";
+    } catch (e) { etat.textContent = "L’activation n’a pas abouti. Réessayez depuis l’app installée."; }
+    finally { activer.disabled = false; }
+  });
+  test.addEventListener("click", async () => {
+    test.disabled = true; const r = await fetch("/push/test", { method: "POST" }); const d = await r.json();
+    etat.textContent = d.ok ? "Notification envoyée : elle arrive dans quelques secondes." : "L’envoi a échoué."; test.disabled = false;
+  });
+  afficher();
+})();
+</script>{% endblock %}

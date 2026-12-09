@@ -28,6 +28,10 @@ from app import connexions  # noqa: E402
 
 db.initialiser(Path(os.environ["SENTINELLE_BASE"]))
 connexions.initialiser()
+from app import push as _push  # noqa: E402
+_push.initialiser()
+from app import rapport as _rapport  # noqa: E402
+_rapport.initialiser()
 
 
 @pytest.fixture()

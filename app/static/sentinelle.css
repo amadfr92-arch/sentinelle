@@ -1463,3 +1463,86 @@ a.rech-item, a.rech-item:visited, .rech-txt b, a.reglage-ligne, a.reglage-ligne:
 
 /* Aperçu du thème automatique : moitié clair, moitié sombre */
 .t-auto .apercu-theme { background: linear-gradient(115deg, #e6f6ec 0 50%, #141a2c 50% 100%); }
+.push-boutons { display: flex; gap: 8px; flex: none; }
+
+/* 26. Carte du monde */
+.carte-monde { display: block; width: 100%; height: auto; }
+.carte-monde .pays path { fill: color-mix(in srgb, #7c6cf6 calc(var(--i, 0) * 100%), #e3e7ef); stroke: #fff; stroke-width: .6; stroke-linejoin: round; transition: fill .2s; }
+.carte-monde .pays path:hover { fill: color-mix(in srgb, #7c6cf6 calc(var(--i, 0) * 100% + 15%), #d5dae6); }
+.carte-monde .hach-fond { fill: #f3d4d6; } .carte-monde .hach-trait { stroke: #e0565f; stroke-width: 1.6; }
+.carte-monde .pt-visite { fill: rgba(255,255,255,.9); stroke: #4c3fd6; stroke-width: 1.4; pointer-events: none; }
+.carte-monde .pt-menace { fill: rgba(239,68,68,.22); stroke: rgba(239,68,68,.55); stroke-width: 1; pointer-events: none; transform-box: fill-box; transform-origin: center; animation: pouls-menace 2.4s ease-out infinite; }
+@keyframes pouls-menace { 0% { transform: scale(.85); opacity: 1; } 70% { transform: scale(1.25); opacity: .35; } 100% { transform: scale(.85); opacity: 1; } }
+[data-theme="sombre"] .carte-monde .pays path { fill: color-mix(in srgb, #8b7dff calc(var(--i, 0) * 100%), #262c3d); stroke: #11151f; }
+[data-theme="sombre"] .carte-monde .pt-visite { fill: rgba(17,21,31,.85); stroke: #a99dff; }
+.legende-carte { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; padding: 0; font-size: .78rem; color: var(--texte-2); }
+.legende-carte i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.lg-visite { background: #fff; box-shadow: inset 0 0 0 2px #4c3fd6; } .lg-menace { background: rgba(239,68,68,.35); box-shadow: inset 0 0 0 1px rgba(239,68,68,.7); }
+.lg-bloque { border-radius: 3px !important; background: repeating-linear-gradient(45deg, #e0565f 0 2px, #f3d4d6 2px 4px); }
+.carte-lien { display: block; }
+.carte-page { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+.carte-cadre { padding: 18px; }
+.classement-pays { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.classement-pays a { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 8px 6px; border-radius: 12px; color: var(--texte); text-decoration: none; }
+.classement-pays a:hover { background: rgba(17,24,39,.04); }
+.cp-nom { font-weight: 600; font-size: .88rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-chiffres { font: 500 .8rem var(--police-mono); color: var(--texte-2); } .cp-chiffres em { color: #dc2626; font-style: normal; }
+.cp-barre { grid-column: 1 / -1; position: relative; height: 5px; border-radius: 3px; background: rgba(17,24,39,.06); overflow: hidden; }
+.cp-barre i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: #8b7dff; } .cp-barre .cp-rouge { background: #ef4444; }
+@media (max-width: 1100px) { .carte-page { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .carte-monde .pt-menace { animation: none; } }
+
+/* 27. Page d'état publique */
+.page-statut { font-family: var(--police); color: #111; }
+.statut { max-width: 760px; margin: 0 auto; padding: calc(32px + env(safe-area-inset-top)) 18px 48px; }
+.statut-tete { display: flex; align-items: center; gap: 14px; margin-bottom: 28px; }
+.statut-tete img { border-radius: 11px; box-shadow: 0 1px 2px rgba(17,24,39,.14), 0 3px 8px rgba(17,24,39,.08); }
+.statut-tete div { display: flex; flex-direction: column; } .statut-tete strong { font: 700 1.3rem var(--police-titre); } .statut-tete span { color: #6b7280; font-size: .9rem; }
+.statut-bandeau { display: flex; align-items: center; gap: 12px; padding: 18px 22px; border-radius: 22px; font: 700 1.15rem var(--police-titre); margin: 0 0 22px; color: #fff; }
+.statut-bandeau.ok { background: linear-gradient(135deg, #3dd672, #1f9d4d); } .statut-bandeau.panne { background: linear-gradient(135deg, #f87171, #dc2626); } .statut-bandeau.inconnu { background: #9ca3af; }
+.statut-point { width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,.3); flex: none; }
+.statut-liste { display: flex; flex-direction: column; gap: 12px; }
+.statut-service { padding: 18px 20px; border-radius: 22px; background: rgba(255,255,255,.85); border: 1px solid rgba(17,24,39,.06); }
+.statut-ligne { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.statut-ligne h2 { margin: 0; font: 700 1.02rem var(--police-titre); }
+.statut-etat { font: 600 .84rem var(--police); } .e-ok { color: #15803d; } .e-panne { color: #dc2626; } .e-hoquet { color: #b45309; } .e-inconnu { color: #6b7280; }
+.statut-barres { display: flex; gap: 2px; height: 34px; }
+.statut-barres i { flex: 1; border-radius: 3px; background: #e5e7eb; }
+.statut-barres .b-ok { background: #3dd672; } .statut-barres .b-partiel { background: #f59e0b; } .statut-barres .b-panne { background: #ef4444; }
+.statut-pied { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: .74rem; color: #6b7280; }
+.statut-incidents { margin-top: 28px; } .statut-incidents h2 { font: 700 1.05rem var(--police-titre); margin: 0 0 10px; }
+.statut-incidents ul { list-style: none; margin: 0; padding: 0; } .statut-incidents li { padding: 10px 0; border-top: 1px solid rgba(17,24,39,.07); font-size: .9rem; }
+.statut-incidents time { color: #6b7280; }
+.statut-maj { margin-top: 26px; text-align: center; font-size: .76rem; color: #9ca3af; }
+@media (max-width: 520px) { .statut-barres { gap: 1px; height: 28px; } .statut-pied span:first-child, .statut-pied span:last-child { display: none; } .statut-pied { justify-content: center; } }
+
+/* 28. Rapport mensuel (écran + impression A4) */
+.rapport-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.rapport-actions select { min-width: 120px; }
+.rapport { max-width: 860px; padding: 34px 38px; border-radius: 26px; background: #fff; color: #111; border: 1px solid rgba(17,24,39,.06); box-shadow: 0 10px 30px rgba(17,24,39,.06); }
+.rapport-tete { display: flex; gap: 16px; align-items: center; padding-bottom: 18px; border-bottom: 2px solid #111; margin-bottom: 18px; }
+.rapport-tete img { border-radius: 11px; }
+.rapport-tete h2 { margin: 2px 0; font: 800 1.8rem var(--police-titre); letter-spacing: -.02em; }
+.rapport-sur { margin: 0; font: 600 .74rem var(--police); letter-spacing: .08em; text-transform: uppercase; color: #6b7280; }
+.rapport-dates { margin: 0; font-size: .84rem; color: #4b5563; }
+.rapport-note { padding: 10px 14px; border-radius: 12px; background: #fff7ed; color: #9a3412; font-size: .84rem; }
+.rapport-chiffres { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 8px 0 22px; }
+.rapport-chiffres div { padding: 14px 10px; border-radius: 16px; background: #f4f6f8; text-align: center; }
+.rapport-chiffres b { display: block; font: 700 1.4rem var(--police-mono); } .rapport-chiffres span { font-size: .76rem; color: #4b5563; }
+.rapport h3 { font: 700 1.1rem var(--police-titre); margin: 22px 0 10px; } .rapport h4 { font: 700 .92rem var(--police-titre); margin: 14px 0 6px; }
+.rapport p, .rapport li { font-size: .9rem; line-height: 1.55; color: #1f2937; }
+.rapport-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.rapport-table th { text-align: left; font: 600 .74rem var(--police); color: #6b7280; padding: 6px 8px; border-bottom: 1px solid #d1d5db; }
+.rapport-table td { padding: 7px 8px; border-bottom: 1px solid #eceef1; } .rapport-table .nb { text-align: right; white-space: nowrap; } .rapport-table .rouge { color: #b91c1c; }
+.rapport-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.rapport-liste { padding-left: 18px; margin: 0; }
+.rapport-pied { margin-top: 26px; padding-top: 10px; border-top: 1px solid #e5e7eb; font-size: .74rem; color: #9ca3af; text-align: center; }
+@media (max-width: 700px) { .rapport { padding: 20px 16px; } .rapport-chiffres { grid-template-columns: repeat(2, 1fr); } .rapport-deux { grid-template-columns: 1fr; } }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html, body { background: #fff !important; }
+  .fond-ecran, .barre-haut-t, .rail, .barre-onglets, .ecran-seulement, .evitement, .lancement-ecran, dialog { display: none !important; }
+  .contenu { padding: 0 !important; margin: 0 !important; }
+  .rapport { box-shadow: none; border: 0; padding: 0; max-width: none; border-radius: 0; }
+  .rapport section { break-inside: avoid; } .rapport-chiffres div { background: #f4f6f8 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

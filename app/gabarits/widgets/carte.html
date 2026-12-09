@@ -1,0 +1,6 @@
+{% from "_carte.html" import carte %}
+<div class="widget-tete"><h2>Carte du monde</h2><a class="pilule-blanche" href="/carte">{{ carte_jour.pays|length }} pays · 24 h</a></div>
+{% if not carte_jour.pays %}<p class="vide-etat">Pas encore de visite venue de Cloudflare.</p>{% else %}
+<a class="carte-lien" href="/carte" aria-label="Ouvrir la carte du monde">{{ carte(carte_jour, "w") }}</a>
+<ul class="legende-carte"><li><i class="lg-visite"></i>Visites</li><li><i class="lg-menace"></i>Refusées ou suspectes</li><li><i class="lg-bloque"></i>Pays bloqué</li></ul>
+{% endif %}

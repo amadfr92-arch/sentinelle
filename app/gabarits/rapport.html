@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone %}
+{% block titre %}Rapport de {{ r.nom }}{% endblock %}
+{% block contenu %}
+<div class="entete ecran-seulement">
+  <div><h1>Rapport mensuel</h1><p class="sous">Bilan de supervision et de sécurité, à enregistrer en PDF</p></div>
+  <div class="rapport-actions">
+    <form method="get" action="/rapport"><select name="mois" aria-label="Mois" onchange="this.form.submit()">{% for m in choix %}<option value="{{ m }}" {% if m == r.mois %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></form>
+    <button type="button" onclick="window.print()">{{ icone("bas") }}Enregistrer en PDF</button>
+  </div>
+</div>
+
+<article class="rapport">
+  <header class="rapport-tete">
+    <img src="/static/marque/icone.svg" width="48" height="48" alt="">
+    <div><p class="rapport-sur">Sentinelle · rapport de supervision et de sécurité</p><h2>{{ r.nom|capitalize }}</h2>
+      <p class="rapport-dates">du {{ r.debut|jour }} au {{ (r.fin_effective - 1)|jour }}{% if r.partiel %} · <b>mois en cours</b>{% endif %} · établi le {{ r.cree_le|jour }}</p></div>
+  </header>
+  {% if r.donnees_depuis and r.donnees_depuis > r.debut + 86400 %}<p class="rapport-note">Les visites sont gardées 30 jours : ce rapport ne compte les visites qu’à partir du {{ r.donnees_depuis|dh }}.</p>{% endif %}
+
+  <section class="rapport-chiffres">
+    <div><b>{{ "{:,}".format(r.visites).replace(",", " ") }}</b><span>visites</span></div>
+    <div><b>{{ "{:,}".format(r.ips).replace(",", " ") }}</b><span>adresses IP</span></div>
+    <div><b>{{ "{:,}".format(r.refusees).replace(",", " ") }}</b><span>visites refusées</span></div>
+    <div><b>{{ r.alertes_total }}</b><span>comportements suspects</span></div>
+    <div><b>{{ r.blocages }}</b><span>adresses bloquées</span></div>
+  </section>
+
+  <section><h3>1. Disponibilité des services</h3>
+    <table class="rapport-table"><thead><tr><th>Service</th><th class="nb">Disponibilité</th><th class="nb">Pannes</th><th class="nb">Indisponibilité</th><th class="nb">Temps de réponse</th><th class="nb">Visites</th></tr></thead>
+    <tbody>{% for s in r.services %}<tr><td>{{ s.nom }}</td><td class="nb">{{ '%.2f %%'|format(s.pct) if s.pct is not none else '—' }}</td><td class="nb">{{ s.pannes }}</td>
+      <td class="nb">{{ s.indispo_s|duree if s.indispo_s else '—' }}</td><td class="nb">{{ (s.ms ~ ' ms') if s.ms else '—' }}</td><td class="nb">{{ s.visites }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+
+  <section><h3>2. Menaces détectées et réponses</h3>
+    <p>{{ r.alertes_total }} comportement{{ "s" if r.alertes_total > 1 }} suspect{{ "s" if r.alertes_total > 1 }} repéré{{ "s" if r.alertes_total > 1 }} ; {{ r.blocages }} adresse{{ "s" if r.blocages > 1 }} bloquée{{ "s" if r.blocages > 1 }}, dont {{ r.blocages_auto }} automatiquement{% if r.definitifs %} et {{ r.definitifs }} définitivement (récidive){% endif %}. {{ r.refusees }} visite{{ "s" if r.refusees > 1 }} refusée{{ "s" if r.refusees > 1 }} (code 403) par la liste noire ou le blocage par pays.</p>
+    {% if r.alertes %}<table class="rapport-table"><thead><tr><th>Type de menace</th><th class="nb">Alertes</th><th class="nb">Adresses</th></tr></thead>
+    <tbody>{% for a in r.alertes %}<tr><td>{{ REGLES.get(a.type, a.type) }}</td><td class="nb">{{ a.n }}</td><td class="nb">{{ a.ips }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+    <div class="rapport-deux">
+      <div><h4>Pays d’origine des visites</h4><table class="rapport-table"><tbody>{% for p in r.top_pays %}<tr><td>{{ p.code|drapeau }} {{ p.nom }}</td><td class="nb">{{ p.visites }}</td><td class="nb rouge">{{ p.refusees }} refusées</td></tr>{% endfor %}</tbody></table></div>
+      <div><h4>Adresses les plus insistantes</h4><table class="rapport-table"><tbody>{% for i in r.top_ip %}<tr><td class="mono">{{ i.pays|drapeau }} {{ i.ip }}</td><td class="nb">{{ i.n }} erreurs</td></tr>{% endfor %}</tbody></table></div>
+    </div>
+  </section>
+
+  <section><h3>3. Accès et intégrité</h3>
+    <ul class="rapport-liste">
+      <li>{{ r.connexions_ok }} connexion{{ "s" if r.connexions_ok > 1 }} réussie{{ "s" if r.connexions_ok > 1 }} et {{ r.connexions_ko }} échec{{ "s" if r.connexions_ko > 1 }} (SSH, interface Proxmox, Sentinelle).</li>
+      <li>{{ r.connexions_nouvelles }} connexion{{ "s" if r.connexions_nouvelles > 1 }} depuis une adresse inconnue, signalée{{ "s" if r.connexions_nouvelles > 1 }} sur le téléphone.</li>
+      <li>{{ r.fichiers }} modification{{ "s" if r.fichiers > 1 }} de fichiers sensibles détectée{{ "s" if r.fichiers > 1 }} (contrôle d’intégrité toutes les 5 minutes).</li>
+    </ul>
+  </section>
+
+  <section><h3>4. Dispositif en place</h3>
+    <ul class="rapport-liste">
+      <li>Collecte en temps réel des journaux Nginx des sites (syslog), analyse chaque minute, blocage automatique avec récidive graduée (24 h, 7 jours, définitif).</li>
+      <li>Listes de réputation (Spamhaus DROP, abuse.ch), blocage par pays, vérification des vrais robots d’indexation.</li>
+      <li>Contrôle de disponibilité et du certificat HTTPS de chaque service toutes les minutes ; alertes sur le téléphone.</li>
+      <li>Surveillance du serveur Proxmox (processeur, mémoire, disques SMART, cartes graphiques), audit de sécurité chaque nuit, sauvegarde quotidienne de la base.</li>
+    </ul>
+  </section>
+  <footer class="rapport-pied">Sentinelle · rapport généré automatiquement</footer>
+</article>
+{% endblock %}

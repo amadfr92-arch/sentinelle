@@ -35,8 +35,35 @@ def _appel(r: Reglages, methode: str, donnees: dict, delai: float = 10) -> httpx
     return httpx.post(f"https://api.telegram.org/bot{r.telegram_jeton}/{methode}", data=donnees, timeout=delai)
 
 
+def _page_pour(texte: str) -> str:
+    """Page à ouvrir quand on touche la notification sur l'iPhone."""
+    t = texte.lower()
+    if any(m in t for m in ("serveur", "proxmox", "disque", "mémoire", "processeur", "carte graphique", "espace des vm")):
+        return "/serveur"
+    if any(m in t for m in ("en panne", "de nouveau en ligne", "certificat", "répond")):
+        return "/sites"
+    if any(m in t for m in ("connexion", "connecté", "fichier", "intégrité")):
+        return "/securite"
+    if "sauvegarde" in t:
+        return "/reglages#donnees"
+    return "/alertes"
+
+
 def envoyer(texte: str, r: Reglages, boutons: list[tuple[str, str]] | None = None) -> bool:
-    """Envoie un message ; boutons = [(libellé, action)], un par ligne, sous le message."""
+    """Envoie l'alerte en notification sur les iPhone abonnés et sur Telegram (selon les réglages)."""
+    pousse = 0
+    try:
+        from . import push
+        pousse = push.envoyer(texte, r, _page_pour(texte))
+    except Exception:  # noqa: BLE001
+        log.exception("notification de l'iPhone")
+    if db.reglage("notif.telegram.actif", "1") != "1":
+        return pousse > 0
+    return envoyer_telegram(texte, r, boutons) or pousse > 0
+
+
+def envoyer_telegram(texte: str, r: Reglages, boutons: list[tuple[str, str]] | None = None) -> bool:
+    """Message Telegram ; boutons = [(libellé, action)], un par ligne, sous le message."""
     if not (r.telegram_jeton and r.telegram_chat):
         return False
     donnees = {"chat_id": r.telegram_chat, "text": texte, "disable_web_page_preview": "true"}
@@ -137,7 +164,7 @@ def traiter_reponses(r: Reglages, decalage: int, attente: int = 50) -> int:
                     with db.connexion() as c:
                         c.execute("DELETE FROM recidives WHERE ip = ?", (l["cible"],))  # débloquée à la main = pardonnée
                     reponse = f"✅ {l['cible']} débloquée (appliqué en moins d’une minute)"
-                    envoyer(reponse, r)
+                    envoyer_telegram(reponse, r)
                 else:
                     reponse = "Déjà débloquée."
         _appel(r, "answerCallbackQuery", {"callback_query_id": q["id"], "text": reponse[:190]})

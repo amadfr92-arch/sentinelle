@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr" data-theme="clair"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="color-scheme" content="light"><meta name="theme-color" content="#f3f6f4">
+<meta http-equiv="refresh" content="60">
+<title>État des services · Sentinelle</title>
+<link rel="icon" href="/static/marque/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/sentinelle.css?v={{ version_css() }}"></head>
+<body class="page-statut">
+<div class="fond-ecran" aria-hidden="true"></div>
+<main class="statut">
+  <header class="statut-tete"><img src="/static/marque/icone.svg" width="44" height="44" alt=""><div><strong>Sentinelle</strong><span>État des services</span></div></header>
+
+  {% if not services %}
+  <p class="statut-bandeau inconnu">Aucun service surveillé pour le moment.</p>
+  {% elif en_panne %}
+  <p class="statut-bandeau panne" role="status"><span class="statut-point"></span>{{ en_panne|length }} service{{ "s" if en_panne|length > 1 }} en panne : {{ en_panne|map(attribute="nom")|join(", ") }}</p>
+  {% else %}
+  <p class="statut-bandeau ok" role="status"><span class="statut-point"></span>Tous les services fonctionnent</p>
+  {% endif %}
+
+  <section class="statut-liste" aria-label="Services">
+  {% for s in services %}
+    <article class="statut-service">
+      <div class="statut-ligne">
+        <h2>{{ s.nom }}</h2>
+        <span class="statut-etat e-{{ s.etat }}">{{ {"ok": "Opérationnel", "panne": "En panne", "hoquet": "Perturbé"}.get(s.etat, "Inconnu") }}</span>
+      </div>
+      <div class="statut-barres" role="img" aria-label="90 derniers jours : {{ '%.2f'|format(s.pct90) if s.pct90 is not none else '—' }} % de disponibilité">
+        {% for j in s.jours %}<i class="b-{{ j.etat }}" title="{{ j.jour.strftime('%d/%m') }} : {{ ('%.2f %%'|format(j.pct)) if j.pct is not none else 'pas de mesure' }}"></i>{% endfor %}
+      </div>
+      <div class="statut-pied"><span>il y a 90 jours</span><span>{{ '%.2f'|format(s.pct30) if s.pct30 is not none else '—' }} % sur 30 jours{% if s.ms %} · {{ s.ms }} ms{% endif %}</span><span>aujourd’hui</span></div>
+    </article>
+  {% endfor %}
+  </section>
+
+  <section class="statut-incidents" aria-labelledby="t-inc">
+    <h2 id="t-inc">Incidents des 14 derniers jours</h2>
+    {% if not incidents %}<p class="note">Aucun incident.</p>{% else %}
+    <ul>{% for nom, p in incidents %}<li><strong>{{ nom }}</strong> : {% if p.fin %}panne de {{ p.duree|duree }}{% else %}panne en cours depuis {{ p.duree|duree }}{% endif %} <time>le {{ p.debut|dh }}</time></li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+  <p class="statut-maj">Contrôle de chaque service toutes les minutes · page actualisée automatiquement</p>
+</main>
+</body></html>

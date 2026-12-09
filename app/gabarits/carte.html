@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone, etat_vide %}
+{% from "_carte.html" import carte %}
+{% block titre %}Carte du monde{% endblock %}
+{% block contenu %}
+<div class="entete">
+  <div><h1>Carte du monde</h1><p class="sous">D’où viennent les visites de vos sites, et les attaques</p></div>
+  <nav class="segments" aria-label="Période">{% for k, (nom, _) in periodes.items() %}<a href="/carte?periode={{ k }}" {% if periode == k %}aria-current="true"{% endif %}>{{ nom }}</a>{% endfor %}</nav>
+</div>
+{% if not d.pays %}
+  {{ etat_vide("sites", "Aucune visite sur cette période", "Les pays sont donnés par Cloudflare ; les visites du réseau local n’apparaissent pas ici.", "/carte?periode=30j", "Voir 30 jours", "neutre") }}
+{% else %}
+<div class="carte-page">
+  <section class="panneau carte-cadre" aria-label="Carte">
+    {{ carte(d, "p") }}
+    <ul class="legende-carte"><li><i class="lg-visite"></i>Visites (taille = nombre)</li><li><i class="lg-menace"></i>Refusées ou suspectes</li><li><i class="lg-bloque"></i>Pays bloqué</li></ul>
+  </section>
+  <aside class="panneau carte-classement" aria-labelledby="t-classement">
+    <div class="widget-tete"><h2 id="t-classement">{{ d.pays|length }} pays <small>{{ d.total }} visites · {{ d.menaces }} menaces</small></h2></div>
+    {% set max_v = d.pays[0].visites if d.pays else 1 %}
+    <ol class="classement-pays">{% for p in d.pays[:15] %}
+      <li><a href="/journal?pays={{ p.code }}&periode={{ periode }}">
+        <span class="cp-nom">{{ p.code|drapeau }} {{ p.nom }}{% if p.bloque %} <span class="badge danger">bloqué</span>{% endif %}</span>
+        <span class="cp-chiffres"><b>{{ p.visites }}</b>{% if p.menaces %} · <em>{{ p.menaces }} menace{{ "s" if p.menaces > 1 }}</em>{% endif %}</span>
+        <span class="cp-barre" aria-hidden="true"><i style="width: {{ (100 * p.visites / max_v)|round(1) }}%"></i><i class="cp-rouge" style="width: {{ (100 * p.refusees / max_v)|round(1) }}%"></i></span>
+      </a></li>
+    {% endfor %}</ol>
+    {% if d.pays|length > 15 %}<p class="note">… et {{ d.pays|length - 15 }} autres pays.</p>{% endif %}
+  </aside>
+</div>
+{% endif %}
+{% endblock %}

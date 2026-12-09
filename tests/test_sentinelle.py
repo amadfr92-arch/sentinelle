@@ -619,3 +619,37 @@ def test_alertes_deja_bloquees_rangees(connecte):
     listes.bloquer("203.0.113.21", reglages())
     with db.connexion() as c:
         assert c.execute("SELECT statut FROM alertes WHERE ip='203.0.113.21'").fetchone()[0] == "bloquee"
+
+
+def test_push_abonnement(connecte, client):
+    from app import push
+    assert client.get("/sw.js").status_code == 200  # le service worker se charge sans être connecté
+    assert connecte.post("/push/abonner", json={"abonnement": {"endpoint": "http://faux"}}).status_code == 400
+    ab = {"endpoint": "https://web.push.apple.com/abc", "keys": {"p256dh": "x", "auth": "y"}}
+    assert connecte.post("/push/abonner", json={"abonnement": ab, "appareil": "iPhone"}).json()["ok"]
+    assert [a["appareil"] for a in push.abonnements()] == ["iPhone"]
+    r = connecte.get("/reglages")
+    assert "Notifications sur cet appareil" in r.text and "iPhone" in r.text
+    connecte.post("/push/oublier", data={"endpoint": ab["endpoint"]})
+    assert push.abonnements() == []
+
+
+def test_statut_carte_rapport(connecte, client):
+    import time as _t
+    from app import rapport
+    t = int(_t.time())
+    with db.connexion() as c:
+        c.execute("INSERT INTO sites (cle, nom, jeton_hash, cree_le, url_controle) VALUES ('w','Portfolio','h',0,'https://exemple.fr/')")
+        c.executemany("INSERT INTO controles (site_id, t, ok, code, duree_ms) VALUES (1,?,?,200,40)", [(t - i * 60, 1) for i in range(30)])
+        c.executemany("INSERT INTO requetes (site_id, t, ip, methode, uri, statut, pays) VALUES (1,?,?,?,?,?,?)",
+                      [(t - 5, "203.0.113.30", "GET", "/.env", 403, "CN"), (t - 6, "198.51.100.3", "GET", "/", 200, "FR")])
+    r = connecte.get("/carte?periode=24h")
+    assert r.status_code == 200 and 'data-p="FR"' in r.text and "Chine" in r.text
+    mois = _t.strftime("%Y-%m")
+    r = connecte.get(f"/rapport?mois={mois}")
+    assert r.status_code == 200 and "Disponibilité des services" in r.text and "Portfolio" in r.text
+    assert rapport.calculer(mois)["visites"] == 2
+    client.cookies.clear()
+    r = client.get("/statut")  # publique : pas de connexion demandée
+    assert r.status_code == 200 and "Tous les services fonctionnent" in r.text and "Portfolio" in r.text
+    assert "exemple.fr" not in r.text and "203.0.113" not in r.text  # ni URL ni adresse IP sur la page publique
