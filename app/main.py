@@ -269,6 +269,8 @@ import math as _math  # noqa: E402
 gabarits.env.globals.update(cos=_math.cos, sin=_math.sin)
 gabarits.env.filters["zip_list"] = lambda a, b, c: [(x, y, z) for x, y, z in zip(list(a), list(b), c)]
 # Version de la feuille de style (date de modification) : le navigateur recharge le CSS après chaque mise à jour.
+VERSION = str(int(time.time()))  # change à chaque redémarrage, donc à chaque mise en ligne : l'appli se recharge seule
+gabarits.env.globals["VERSION"] = VERSION
 gabarits.env.globals["version_css"] = lambda: int((ICI / "static" / "sentinelle.css").stat().st_mtime)
 # Présentation seulement : niveau visuel de chaque règle de détection (aucun effet sur la détection).
 gabarits.env.globals["GRAVITE"] = {"connexion": "elevee", "scan": "elevee", "rafale": "moyenne", "erreurs": "faible", "limite": "faible"}
@@ -1010,4 +1012,4 @@ async def introuvable(request: Request, exc):
 
 @app.get("/sante")
 def sante():
-    return {"ok": True}
+    return {"ok": True, "version": VERSION}

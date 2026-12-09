@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="/static/sentinelle.css?v={{ version_css() }}">
 {% include "_appli.html" %}
 </head>
-<body>
+<body data-version="{{ VERSION }}">
 {% include "_lancement.html" %}
 <a class="evitement" href="#contenu">Aller au contenu</a>
 {% set applis = [
@@ -139,6 +139,17 @@
     // Les appuis sont gérés ci-dessus ; on n'annule que le clic « souris/doigt » (detail > 0), pas celui du clavier.
     barre.addEventListener("click", (e) => { if (e.detail) { e.preventDefault(); e.stopPropagation(); } }, true);
   }
+})();
+// Nouvelle version mise en ligne : l'application se recharge d'elle-même quand on revient dessus (plus besoin de la fermer).
+(() => {
+  const verifier = async () => {
+    if (document.hidden || document.querySelector("dialog[open]") || document.body.classList.contains("en-edition")) return;
+    if (document.activeElement && document.activeElement.matches("input, textarea, select")) return;
+    try { const r = await fetch("/sante", { cache: "no-store" }); const v = (await r.json()).version;
+      if (v && v !== document.body.dataset.version) location.reload(); } catch (e) {}
+  };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) verifier(); });
+  setInterval(verifier, 5 * 60 * 1000);
 })();
 // Barre du haut : passe en verre dès que la page défile
 (() => { const h = document.querySelector(".barre-haut-t"); if (!h) return; let v = null;
