@@ -558,7 +558,9 @@ def test_fil_alertes_et_introuvable(connecte):
         c.execute("INSERT INTO sites (cle, nom, jeton_hash, cree_le) VALUES ('s','Site S','h',0)")
         t = int(_t.time())
         c.execute("INSERT INTO alertes (site_id, ip, type, detail, nb, premiere, derniere, statut) VALUES (1,'203.0.113.4','scan','a demandé /.env',1,?,?,'nouvelle')", (t, t))
-        c.execute("INSERT INTO alertes (site_id, ip, type, detail, nb, premiere, derniere, statut) VALUES (1,'203.0.113.5','erreurs','20 erreurs',20,?,?,'ignoree')", (t - 90000, t - 90000))
+        from datetime import datetime as _d, timedelta as _td
+        hier = int((_d.now().replace(hour=12, minute=0, second=0) - _td(days=1)).timestamp())  # hier à midi, quelle que soit l'heure du test
+        c.execute("INSERT INTO alertes (site_id, ip, type, detail, nb, premiere, derniere, statut) VALUES (1,'203.0.113.5','erreurs','20 erreurs',20,?,?,'ignoree')", (hier, hier))
     r = connecte.get("/alertes")
     assert "Aujourd’hui" in r.text and "203.0.113.4" in r.text and "203.0.113.5" not in r.text
     r = connecte.get("/alertes?voir=toutes")
@@ -598,3 +600,22 @@ def test_journal_fil_reglages_recherche(connecte):
     assert serveur.seuil("memoire") == 80 and serveur.seuil("temperature") == 99
     connecte.post("/reglages/notifications", data={"resume": "1"})
     assert db.reglage("notif.resume.actif") == "1" and db.reglage("notif.rapport.actif") == "0"
+
+
+def test_alertes_deja_bloquees_rangees(connecte):
+    import time as _t
+    from app import detection, listes
+    from app.config import reglages
+    t = int(_t.time())
+    with db.connexion() as c:
+        c.execute("INSERT INTO sites (cle, nom, jeton_hash, cree_le) VALUES ('z','Z','h',0)")
+        c.execute("INSERT INTO alertes (site_id, ip, type, detail, nb, premiere, derniere, statut) VALUES (1,'203.0.113.20','scan','x',1,?,?,'nouvelle')", (t, t))
+        c.execute("INSERT INTO alertes (site_id, ip, type, detail, nb, premiere, derniere, statut) VALUES (1,'203.0.113.21','scan','x',1,?,?,'nouvelle')", (t, t))
+    listes.bloquer("203.0.113.0/28", reglages())  # plage qui couvre .20 mais pas .21
+    assert detection.ranger_alertes_neutralisees() >= 0
+    with db.connexion() as c:
+        st = dict(c.execute("SELECT ip, statut FROM alertes").fetchall())
+    assert st["203.0.113.21"] == "nouvelle"
+    listes.bloquer("203.0.113.21", reglages())
+    with db.connexion() as c:
+        assert c.execute("SELECT statut FROM alertes WHERE ip='203.0.113.21'").fetchone()[0] == "bloquee"

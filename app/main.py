@@ -42,6 +42,7 @@ async def cycle(app: FastAPI):
     transport, recepteur = await journaux.demarrer(R.port_syslog)
     app.state.recepteur = recepteur
     connexions.initialiser()
+    await asyncio.to_thread(detection.ranger_alertes_neutralisees)
     boucle = asyncio.get_running_loop()
     transport_cx, recepteur_cx = await boucle.create_datagram_endpoint(lambda: connexions.Recepteur(R.sources_connexions), local_addr=("0.0.0.0", R.port_connexions))
 
@@ -71,11 +72,15 @@ async def cycle(app: FastAPI):
             try:
                 await asyncio.to_thread(db.ecrire_reglage, "sentinelle.battement", str(int(time.time())))
                 await asyncio.to_thread(detection.analyser, R)
+                await asyncio.to_thread(detection.ranger_alertes_neutralisees)
                 for texte, boutons in await asyncio.to_thread(notifications.blocages):
                     await asyncio.to_thread(notifications.envoyer, texte, R, boutons)
                 # Serveur Proxmox : relevé et alertes.
                 for m in await asyncio.to_thread(lambda: serveur.alertes(serveur.releve(R))):
                     await asyncio.to_thread(notifications.envoyer, m, R)
+                retard = await asyncio.to_thread(notifications.sauvegarde_en_retard, R)
+                if retard:
+                    await asyncio.to_thread(notifications.envoyer, retard, R)
                 resume = await asyncio.to_thread(notifications.resume_a_envoyer, R)
                 if resume:
                     await asyncio.to_thread(notifications.envoyer, resume, R)
@@ -436,7 +441,7 @@ def page_reglages(request: Request, ok: str = ""):
                 seuils=[(k, *v, serveur.seuil(k)) for k, v in serveur.SEUILS.items()], deux_fa=totp.actif(),
                 restants=totp.codes_secours_restants(), appareils=connexions.appareils(), proxmox=bool(R.proxmox_url and R.proxmox_jeton),
                 nb_requetes=nb_requetes, plus_ancienne=plus_ancienne, taille_base=taille, retention=R.retention_jours,
-                auto={k: db.reglage(f"auto.{k}") == "1" for k in detection.REGLES})
+                auto={k: db.reglage(f"auto.{k}") == "1" for k in detection.REGLES}, sauvegarde=notifications.derniere_sauvegarde(R))
 
 
 @app.post("/reglages/apparence")

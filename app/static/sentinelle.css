@@ -1460,3 +1460,6 @@ a.rech-item, a.rech-item:visited, .rech-txt b, a.reglage-ligne, a.reglage-ligne:
   .barre-haut-t.defilee { background: rgba(246,247,249,.72); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
 }
 [data-theme="sombre"] .barre-haut-t.defilee { background: rgba(12,14,20,.72); box-shadow: 0 1px 0 rgba(255,255,255,.08); }
+
+/* Aperçu du thème automatique : moitié clair, moitié sombre */
+.t-auto .apercu-theme { background: linear-gradient(115deg, #e6f6ec 0 50%, #141a2c 50% 100%); }

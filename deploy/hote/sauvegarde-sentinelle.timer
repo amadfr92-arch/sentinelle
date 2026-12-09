@@ -1,0 +1,9 @@
+[Unit]
+Description=Sauvegarde de Sentinelle chaque nuit à 3 h 50
+
+[Timer]
+OnCalendar=*-*-* 03:50
+Persistent=true
+
+[Install]
+WantedBy=timers.target

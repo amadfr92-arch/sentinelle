@@ -1,5 +1,5 @@
 {% from "_icones.html" import icone %}<!doctype html>
-<html lang="fr" data-theme="{{ apparence.theme if apparence is defined else 'clair' }}" data-fond="{{ apparence.fond if apparence is defined else 'aurore' }}"{% if apparence is defined %} style="--accent: {{ apparence.couleur }}; --flou-px: {{ apparence.flou_px }}px;{% if apparence.image %} --image-fond: url('/fond/{{ apparence.image }}');{% endif %}"{% endif %}>
+<html lang="fr" data-theme="{{ (apparence.theme if apparence.theme != 'auto' else 'clair') if apparence is defined else 'clair' }}"{% if apparence is defined and apparence.theme == 'auto' %} data-theme-auto{% endif %} data-fond="{{ apparence.fond if apparence is defined else 'aurore' }}"{% if apparence is defined %} style="--accent: {{ apparence.couleur }}; --flou-px: {{ apparence.flou_px }}px;{% if apparence.image %} --image-fond: url('/fond/{{ apparence.image }}');{% endif %}"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,6 +7,13 @@
 {% set sombre = apparence is defined and apparence.theme == "sombre" %}
 <meta name="color-scheme" content="{{ 'dark' if sombre else 'light' }}">
 <meta name="theme-color" content="{{ '#0b0d12' if sombre else '#f3f6f4' }}">
+{# Thème automatique : suit le mode clair/sombre de l'appareil, et bascule en direct quand il change. #}
+<script>(() => { const h = document.documentElement; if (!h.hasAttribute("data-theme-auto")) return;
+  const m = matchMedia("(prefers-color-scheme: dark)");
+  const appliquer = () => { const s = m.matches; h.dataset.theme = s ? "sombre" : "clair";
+    const t = document.querySelector('meta[name="theme-color"]'); if (t) t.content = s ? "#0b0d12" : "#f3f6f4";
+    const c = document.querySelector('meta[name="color-scheme"]'); if (c) c.content = s ? "dark" : "light"; };
+  appliquer(); m.addEventListener("change", appliquer); })();</script>
 <title>{% block titre %}Sentinelle{% endblock %} · Sentinelle</title>
 <link rel="preload" href="/static/polices/inter.woff2" as="font" type="font/woff2" crossorigin>
 <script>document.documentElement.classList.add("premier-affichage"); setTimeout(() => document.documentElement.classList.remove("premier-affichage"), 1500);</script>

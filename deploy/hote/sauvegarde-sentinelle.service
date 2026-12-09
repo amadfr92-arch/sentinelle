@@ -1,0 +1,6 @@
+[Unit]
+Description=Sauvegarde nocturne de la base de Sentinelle (109)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/sauvegarde-sentinelle.sh

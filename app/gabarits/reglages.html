@@ -104,8 +104,10 @@
     <div><dt>Conservées</dt><dd>{{ retention }} jours</dd></div>
     <div><dt>Plus ancienne</dt><dd>{{ plus_ancienne|dh if plus_ancienne else "—" }}</dd></div>
     <div><dt>Taille de la base</dt><dd>{{ taille_base|octets }}</dd></div>
+    <div><dt>Dernière sauvegarde</dt><dd>{% if sauvegarde %}{{ sauvegarde.t|quand }} · {{ sauvegarde.taille|octets }}{% else %}aucune{% endif %}</dd></div>
     <div><dt>Serveur Proxmox</dt><dd>{{ "relié" if proxmox else "non relié" }}</dd></div>
   </dl>
+  <p class="note">Sauvegarde de la base chaque nuit à 3 h 50 par l’hôte Proxmox (30 jours gardés{% if sauvegarde and sauvegarde.ou %}, dans {{ sauvegarde.ou }}{% endif %}). Alerte Telegram si plus de 36 h sans sauvegarde.</p>
   <div class="a-propos"><img src="/static/marque/icone.svg" width="44" height="44" alt=""><div><strong>Sentinelle</strong><p>Surveillance et sécurité de vos sites et de votre serveur.</p></div></div>
 </section>
 

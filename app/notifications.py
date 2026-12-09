@@ -7,6 +7,7 @@ Sans ces réglages, rien n'est envoyé. Un échec d'envoi n'arrête jamais la su
 from __future__ import annotations
 
 import json
+from pathlib import Path
 import logging
 import time
 from datetime import datetime
@@ -247,3 +248,27 @@ def rapport_a_envoyer(r: Reglages, jour_semaine: int = 6, heure: int = 7) -> str
         return None
     db.ecrire_reglage("notif.rapport", cle)
     return rapport_semaine(r)
+
+
+# ---------- Sauvegarde nocturne (faite par l'hôte Proxmox, voir deploy/hote/) ----------
+
+def derniere_sauvegarde(r: Reglages) -> dict | None:
+    """Lue dans le fichier que le script de l'hôte dépose après chaque sauvegarde réussie."""
+    try:
+        t, taille, *ou = (Path(r.base).parent / "derniere-sauvegarde").read_text().split()
+        return {"t": int(t), "taille": int(taille), "ou": ou[0] if ou else ""}
+    except (OSError, ValueError):
+        return None
+
+
+def sauvegarde_en_retard(r: Reglages) -> str | None:
+    """Une alerte par jour si la dernière sauvegarde a plus de 36 h."""
+    d = derniere_sauvegarde(r)
+    if not d or time.time() - d["t"] < 36 * 3600:
+        return None
+    jour = datetime.now().strftime("%Y-%m-%d")
+    if db.reglage("notif.sauvegarde") == jour:
+        return None
+    db.ecrire_reglage("notif.sauvegarde", jour)
+    return (f"💾 Pas de sauvegarde de Sentinelle depuis le {datetime.fromtimestamp(d['t']):%d/%m à %H:%M}.\n"
+            "Vérifiez sur l'hôte : systemctl status sauvegarde-sentinelle")

@@ -198,7 +198,8 @@
     if (e.target.id === "fichier-fond") return;
     const r = await fetch("/interface/apparence", { method: "POST", body: new FormData(form) });
     const a = (await r.json()).apparence;
-    if (document.documentElement.dataset.theme !== a.theme) { location.reload(); return; }
+    const h = document.documentElement, actuel = h.hasAttribute("data-theme-auto") ? "auto" : h.dataset.theme;
+    if (actuel !== a.theme) { location.reload(); return; }
     document.documentElement.dataset.fond = a.fond;
     document.documentElement.style.setProperty("--accent", a.couleur);
     document.documentElement.style.setProperty("--flou-px", a.flou_px + "px");

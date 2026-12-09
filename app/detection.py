@@ -42,6 +42,25 @@ def _protegee(ip: str, r: Reglages) -> bool:
     return any(a.version == p.version and a in p for p in r.reseaux_proteges)
 
 
+def deja_neutralisee(c, ip: str, site_id: int | None) -> bool:
+    """Vrai si l'adresse est déjà bloquée (liste noire, plage ou pays bloqué) : l'alerte ne demande alors rien à Roger."""
+    if listes.bloquee(ip):
+        return True
+    pays = c.execute("SELECT pays FROM requetes WHERE ip = ? AND pays IS NOT NULL AND pays != '' ORDER BY t DESC LIMIT 1", (ip,)).fetchone()
+    if pays and c.execute("SELECT 1 FROM pays_bloques WHERE code = ? AND (site_id IS NULL OR site_id IS ?)", (pays[0], site_id)).fetchone():
+        return True
+    return False
+
+
+def ranger_alertes_neutralisees() -> int:
+    """Classe « bloquée » les alertes en attente dont l'adresse est déjà bloquée (à l'ouverture et après chaque blocage)."""
+    with db.connexion() as c:
+        attente = c.execute("SELECT id, ip, site_id FROM alertes WHERE statut = 'nouvelle'").fetchall()
+        ids = [a["id"] for a in attente if deja_neutralisee(c, a["ip"], a["site_id"])]
+        c.executemany("UPDATE alertes SET statut = 'bloquee' WHERE id = ?", [(i,) for i in ids])
+    return len(ids)
+
+
 def _signaler(c, site_id: int, ip: str, type_: str, detail: str, nb: int, t: int) -> int | None:
     """Crée l'alerte, ou met à jour celle encore ouverte pour la même IP, le même site et la même règle."""
     ouverte = c.execute(
@@ -51,9 +70,10 @@ def _signaler(c, site_id: int, ip: str, type_: str, detail: str, nb: int, t: int
     if ouverte:
         c.execute("UPDATE alertes SET nb = MAX(nb, ?), derniere = ?, detail = ? WHERE id = ?", (nb, t, detail[:300], ouverte["id"]))
         return None
+    statut = "bloquee" if deja_neutralisee(c, ip, site_id) else "nouvelle"
     cur = c.execute(
-        "INSERT INTO alertes (site_id, ip, type, detail, nb, premiere, derniere) VALUES (?,?,?,?,?,?,?)",
-        (site_id, ip, type_, detail[:300], nb, t, t),
+        "INSERT INTO alertes (site_id, ip, type, detail, nb, premiere, derniere, statut) VALUES (?,?,?,?,?,?,?,?)",
+        (site_id, ip, type_, detail[:300], nb, t, t, statut),
     )
     return int(cur.lastrowid or 0)
 

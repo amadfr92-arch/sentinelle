@@ -43,7 +43,7 @@ ACCENTS = {  # couleurs système d'Apple (mode sombre)
     "bleu": "#0A84FF", "violet": "#BF5AF2", "rose": "#FF375F", "orange": "#FF9F0A", "vert": "#30D158", "cyan": "#64D2FF",
 }
 FLOUS = {"leger": 12, "normal": 26, "fort": 44}
-THEMES = {"clair": "Clair pastel", "sombre": "Sombre (Apple)"}
+THEMES = {"auto": "Automatique", "clair": "Clair pastel", "sombre": "Sombre (Apple)"}
 APPARENCE_DEFAUT = {"theme": "clair", "fond": "aurore", "accent": "bleu", "flou": "normal", "image": ""}
 
 

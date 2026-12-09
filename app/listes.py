@@ -39,6 +39,7 @@ def bloquer(cible: str, r: Reglages, site_id: int | None = None, duree_s: int | 
         expire = maintenant + duree_s if duree_s else None
         if existant:
             c.execute("UPDATE liste_noire SET expire_le = ?, note = COALESCE(NULLIF(?, ''), note) WHERE id = ?", (expire, note, existant["id"]))
+            c.execute("UPDATE alertes SET statut = 'bloquee' WHERE ip = ? AND statut = 'nouvelle'", (propre,))
             return int(existant["id"])
         cur = c.execute(
             "INSERT INTO liste_noire (cible, site_id, note, source, cree_le, expire_le) VALUES (?,?,?,?,?,?)",
