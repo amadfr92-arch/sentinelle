@@ -78,8 +78,13 @@ async def cycle(app: FastAPI):
                 for texte, boutons in await asyncio.to_thread(notifications.blocages):
                     await asyncio.to_thread(notifications.envoyer, texte, R, boutons)
                 # Serveur Proxmox : relevé et alertes.
-                for m in await asyncio.to_thread(lambda: serveur.alertes(serveur.releve(R))):
+                releve_srv = await asyncio.to_thread(serveur.releve, R)
+                await asyncio.to_thread(serveur.noter_mesure, releve_srv)
+                for m in await asyncio.to_thread(serveur.alertes, releve_srv):
                     await asyncio.to_thread(notifications.envoyer, m, R)
+                fin_maint = await asyncio.to_thread(notifications.fin_de_maintenance)
+                if fin_maint:
+                    await asyncio.to_thread(notifications.envoyer, fin_maint, R)
                 archive = await asyncio.to_thread(rapport.archiver_mois_ecoule)
                 if archive:
                     await asyncio.to_thread(notifications.envoyer, f"📄 Rapport de {rapport.nom_mois(archive)} prêt\nSupervision et sécurité du mois, à enregistrer en PDF depuis Sentinelle (Menu → Rapport mensuel).", R)
@@ -283,6 +288,7 @@ def octets(n: int | float | None) -> str:
 
 gabarits.env.filters["octets"] = octets
 gabarits.env.filters["volume"] = volume
+gabarits.env.filters["heure_courte"] = lambda t: datetime.fromtimestamp(t).strftime("%H:%M") if t else ""
 gabarits.env.globals["probleme_disque"] = serveur.probleme_disque
 import math as _math  # noqa: E402
 gabarits.env.globals.update(cos=_math.cos, sin=_math.sin)
@@ -302,6 +308,7 @@ def page(request: Request, nom: str, **ctx) -> HTMLResponse:
         ids = [l[0] for l in c.execute("SELECT id FROM sites WHERE url_controle IS NOT NULL")]
     alerte_globale = any(disponibilite.etat(i)["statut"] == "panne" for i in ids)
     return gabarits.TemplateResponse(request, nom, {"nb_alertes": nb_alertes, "chemin": request.url.path, "now_ts": int(time.time()),
+                                                    "maintenance": notifications.maintenance_jusqua(),
                                                     "apparence": interface.apparence(),
                                                     "alerte_globale": alerte_globale, **ctx})
 
@@ -483,6 +490,18 @@ def rechercher(q: str) -> dict:
 def recherche(request: Request, q: str = "", partiel: int = 0):
     res = rechercher(q)
     return page(request, "_recherche_resultats.html" if partiel else "recherche.html", r=res)
+
+
+# ---------- Mode maintenance ----------
+
+@app.post("/maintenance")
+def maintenance(request: Request, minutes: int = Form(0)):
+    if minutes > 0:
+        fin = notifications.demarrer_maintenance(minutes)
+        notifications.envoyer(f"🛠️ Maintenance jusqu’à {datetime.fromtimestamp(fin):%H:%M}\nLes alertes sont mises en silence pendant ce temps.", R)
+    else:
+        notifications.arreter_maintenance()
+    return RedirectResponse(retour(request, "/"), status_code=303)
 
 
 # ---------- Notifications de l'iPhone (Web Push) ----------
@@ -922,14 +941,15 @@ def reglage_reputation(actif: str = Form("0")):
 
 
 @app.get("/serveur", response_class=HTMLResponse)
-def page_serveur(request: Request, partiel: int = 0):
+def page_serveur(request: Request, partiel: int = 0, historique: str = "24h"):
     d = serveur.releve_recent(R) or None
     ctx = {"d": d, "seuils": (serveur.seuil("memoire"), serveur.seuil("disque"), serveur.seuil("temperature"))}
     if partiel == 2:  # widget serveur de la vue d'ensemble
         return gabarits.TemplateResponse(request, "_serveur_widget.html", {**ctx, "srv": d})
     if partiel:  # seulement la partie mesurée, pour l'actualisation en direct
         return gabarits.TemplateResponse(request, "_serveur_vivant.html", ctx)
-    return page(request, "serveur.html", **ctx)
+    heures = 168 if historique == "7j" else 24
+    return page(request, "serveur.html", hist=serveur.historique(heures), historique=historique, maj=serveur.mises_a_jour(), **ctx)
 
 
 @app.post("/pays/bloquer")

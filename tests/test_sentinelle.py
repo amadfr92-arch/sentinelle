@@ -676,3 +676,39 @@ def test_courbe_temperature_disques():
     serveur._courbes["t"] = 0
     cb = serveur.courbes_temperatures()
     assert cb["Z1DCET0Q"]["min"] == 44 and cb["Z1DCET0Q"]["max"] == 49 and cb["Z1DCET0Q"]["trace"].startswith("M")
+
+
+def test_mode_maintenance(connecte):
+    from app import notifications
+    from app.config import reglages
+    connecte.post("/maintenance", data={"minutes": "30"})
+    assert notifications.maintenance_jusqua() > 0
+    assert "Maintenance" in connecte.get("/reglages").text
+    assert notifications.envoyer("🔴 Site en panne", reglages()) is False and db.reglage("maintenance.silences") == "1"
+    connecte.post("/maintenance", data={"minutes": "0"})
+    assert notifications.maintenance_jusqua() == 0
+    assert "1 alerte(s)" in (notifications.fin_de_maintenance() or "")
+    assert notifications.fin_de_maintenance() is None  # annoncée une seule fois
+
+
+def test_historique_serveur(connecte):
+    import time as _t
+    from app import serveur
+    t = int(_t.time())
+    for k in range(30):
+        serveur.noter_mesure({"t": t - k * 60, "cpu": 10 + k, "memoire": 50, "temperature": 45 + (k % 5)})
+    h = serveur.historique(24)
+    assert h["cpu"]["max"] >= 35 and h["temperature"]["min"] == 45
+    assert "Historique" in connecte.get("/serveur").text and connecte.get("/serveur?historique=7j").status_code == 200
+
+
+def test_releve_mises_a_jour(connecte):
+    import json as _j
+    from app import connexions, serveur
+    rec = connexions.Recepteur({"192.168.1.14"})
+    m = [{"id": 0, "nom": "proxmox", "type": "hôte", "total": 3, "securite": 1}, {"id": 108, "nom": "rayane-photo", "type": "conteneur", "total": 0, "securite": 0}]
+    rec.datagram_received(("proxmox|MAJ " + _j.dumps(m)).encode(), ("192.168.1.14", 5515))
+    rec.vider()
+    d = serveur.mises_a_jour()
+    assert d["total"] == 3 and d["securite"] == 1 and d["machines"][0]["nom"] == "proxmox"
+    assert "1 sécurité" in connecte.get("/serveur").text

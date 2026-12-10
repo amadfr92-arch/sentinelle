@@ -172,14 +172,14 @@ class Recepteur(asyncio.DatagramProtocol):
             if re.fullmatch(r"[A-Za-z0-9_.-]{1,40}", machine):
                 # Les relevés matériels (un objet JSON par disque) dépassent 1 000 caractères dès 7 disques :
                 # ils gardent jusqu'à 16 000 caractères, les lignes de journal restent coupées à 1 000.
-                limite = 16000 if ligne.startswith(("DISQUES ", "STOCKAGE ", "GPU ")) else 1000
+                limite = 16000 if ligne.startswith(("DISQUES ", "STOCKAGE ", "GPU ", "MAJ ")) else 1000
                 self.file.append((machine, ligne[:limite]))
 
     def vider(self) -> int:
         lot, self.file = self.file, []
         n = 0
         for machine, ligne in lot:
-            if ligne.startswith(("STOCKAGE ", "DISQUES ")):
+            if ligne.startswith(("STOCKAGE ", "DISQUES ", "MAJ ")):
                 from . import serveur
                 serveur.noter_materiel(ligne)
                 continue

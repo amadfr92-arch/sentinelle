@@ -1,7 +1,33 @@
 {% extends "base.html" %}
+{% from "_icones.html" import icone %}
 {% block titre %}Serveur{% endblock %}
 {% block contenu %}
 <div class="entete"><div><h1>Serveur Proxmox</h1><p class="sous">Relevé en direct par l’API en lecture seule · alerte Telegram au-delà de {{ seuils[0]|int }} % de mémoire, {{ seuils[1]|int }} % de disque, {{ seuils[2] }} °C, et quand une machine s’arrête</p></div></div>
+<section class="panneau historique-srv" aria-labelledby="t-hist">
+  <div class="widget-tete"><h2 id="t-hist">Historique</h2>
+    <nav class="segments" aria-label="Durée">{% for k, n in [("24h", "24 h"), ("7j", "7 jours")] %}<a href="/serveur?historique={{ k }}" {% if historique == k %}aria-current="true"{% endif %}>{{ n }}</a>{% endfor %}</nav></div>
+  {% if not hist.cpu %}<p class="vide-etat">Les courbes se remplissent : une mesure par minute, visibles après quelques minutes.</p>{% else %}
+  <div class="courbes-srv">
+  {% for cle, nom, unite, classe in [("cpu", "Processeur", "%", "c-violet"), ("memoire", "Mémoire", "%", "c-bleu"), ("temperature", "Température du processeur", "°C", "c-orange")] %}{% set c = hist[cle] %}
+    {% if c %}<figure class="courbe-srv {{ classe }}">
+      <figcaption><span>{{ nom }}</span><b>{{ c.dernier|round|int }} {{ unite }}</b><small>moy. {{ c.moyenne|round|int }} · max {{ c.max|round|int }} {{ unite }}</small></figcaption>
+      <svg viewBox="0 0 {{ hist.largeur }} {{ hist.hauteur }}" preserveAspectRatio="none" role="img" aria-label="{{ nom }} sur {{ '7 jours' if historique == '7j' else '24 heures' }} : de {{ c.min|round|int }} à {{ c.max|round|int }} {{ unite }}">
+        <line class="grille" x1="0" x2="{{ hist.largeur }}" y1="{{ hist.hauteur / 2 }}" y2="{{ hist.hauteur / 2 }}"/>
+        <path class="aire" d="{{ c.aire }}"/><path class="ligne" d="{{ c.trace }}"/></svg>
+      <div class="axe"><span>{{ "il y a 7 j" if historique == "7j" else "il y a 24 h" }}</span><span>maintenant</span></div>
+    </figure>{% endif %}
+  {% endfor %}
+  </div>{% endif %}
+</section>
+{% if maj %}<section class="panneau maj-srv" aria-labelledby="t-maj">
+  <div class="widget-tete"><h2 id="t-maj">Mises à jour en attente <small>relevé du {{ maj.t|dh }} · lecture seule, rien n’est installé</small></h2></div>
+  {% if not maj.total %}<p class="vide-etat">{{ icone("ok") }} Tout est à jour sur les {{ maj.machines|length }} machines relevées.</p>{% else %}
+  <ul class="liste-maj">{% for m in maj.machines %}<li>
+    <span class="mono">{{ m.id if m.id else "hôte" }}</span><span>{{ m.nom }} <small>{{ m.type }}</small></span>
+    {% if m.total %}<b>{{ m.total }}</b>{% if m.securite %}<span class="badge danger">{{ m.securite }} sécurité</span>{% else %}<span></span>{% endif %}{% else %}<span class="badge ok">à jour</span><span></span>{% endif %}
+  </li>{% endfor %}</ul>
+  <p class="note">À installer machine par machine (apt update puis apt upgrade), de préférence en mode maintenance. Komentrip (103) : seulement avec l’accord de son propriétaire.</p>{% endif %}
+</section>{% endif %}
 <div id="vivant">{% include "_serveur_vivant.html" %}</div>
 {% endblock %}
 {% block script %}<script>

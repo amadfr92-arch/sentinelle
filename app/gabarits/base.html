@@ -77,9 +77,14 @@
     <li><a href="/securite">{{ icone("cadenas") }}<span>Connexion &amp; 2FA <small>Authenticator, connexions, audit</small></span></a></li>
     <li><a href="/reglages">{{ icone("reglages") }}<span>Réglages <small>apparence, notifications, seuils</small></span></a></li>
   </ul>
+  <div class="maintenance-rapide"><span>{{ icone("reglages") }}<b>Maintenance</b><small>alertes en silence pendant</small></span>
+    <div>{% for m, n in [(30, "30 min"), (60, "1 h"), (120, "2 h")] %}<form method="post" action="/maintenance?retour={{ chemin|urlencode }}"><input type="hidden" name="minutes" value="{{ m }}"><button type="submit" class="discret petit">{{ n }}</button></form>{% endfor %}</div></div>
   <form method="post" action="/deconnexion"><button class="discret" type="submit" style="width:100%">{{ icone("quitter") }}Se déconnecter</button></form>
 </dialog>
-<main class="contenu" id="contenu" tabindex="-1">{% block contenu %}{% endblock %}</main>
+<main class="contenu" id="contenu" tabindex="-1">
+{% if maintenance %}<div class="bandeau-maintenance" role="status">{{ icone("reglages") }}<span><b>Maintenance</b> jusqu’à {{ maintenance|heure_courte }} : les alertes sont en silence.</span>
+  <form method="post" action="/maintenance?retour={{ chemin|urlencode }}"><input type="hidden" name="minutes" value="0"><button type="submit" class="petit">Terminer</button></form></div>{% endif %}
+{% block contenu %}{% endblock %}</main>
 <script>
 (() => {
   const horloge = document.querySelector("[data-horloge]");

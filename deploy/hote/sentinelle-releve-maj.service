@@ -1,0 +1,6 @@
+[Unit]
+Description=Sentinelle : relevé des mises à jour en attente (lecture seule)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/sentinelle-releve-maj

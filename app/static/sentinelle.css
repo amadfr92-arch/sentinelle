@@ -1554,3 +1554,31 @@ a.rech-item, a.rech-item:visited, .rech-txt b, a.reglage-ligne, a.reglage-ligne:
 .ct-ligne { fill: none; stroke: #f97316; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .ct-aire { fill: rgba(249,115,22,.12); stroke: none; }
 .ct-point { fill: #f97316; }
+
+/* 30. Mode maintenance */
+.bandeau-maintenance { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin: 0 0 18px; border-radius: 18px; background: linear-gradient(135deg, #fde68a, #fbbf24); color: #422006; font-size: .9rem; }
+.bandeau-maintenance .ico { width: 18px; height: 18px; flex: none; } .bandeau-maintenance span { flex: 1; }
+.bandeau-maintenance button { background: #422006; color: #fff; border-radius: 999px; }
+.maintenance-rapide { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; margin: 0 0 14px; border-radius: 16px; background: rgba(251,191,36,.14); }
+.maintenance-rapide > span { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; }
+.maintenance-rapide > span .ico { width: 20px; height: 20px; grid-row: span 2; } .maintenance-rapide small { color: var(--texte-2); font-size: .76rem; }
+.maintenance-rapide > div { display: flex; gap: 6px; }
+
+/* 31. Historique du serveur */
+.historique-srv { margin-bottom: 18px; } .historique-srv .widget-tete { justify-content: space-between; }
+.courbes-srv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.courbe-srv { margin: 0; padding: 14px; border-radius: 18px; background: rgba(17,24,39,.035); }
+[data-theme="sombre"] .courbe-srv { background: rgba(255,255,255,.04); }
+.courbe-srv figcaption { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin-bottom: 8px; }
+.courbe-srv figcaption span { font: 600 .86rem var(--police); } .courbe-srv figcaption b { font: 600 1.15rem var(--police-mono); grid-row: span 2; align-self: center; }
+.courbe-srv figcaption small { font-size: .74rem; color: var(--texte-2); }
+.courbe-srv svg { display: block; width: 100%; height: 110px; overflow: visible; }
+.courbe-srv .ligne { fill: none; stroke: var(--cc); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.courbe-srv .aire { fill: var(--cc); opacity: .14; } .courbe-srv .grille { stroke: rgba(17,24,39,.08); stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+.courbe-srv .axe { display: flex; justify-content: space-between; font-size: .7rem; color: var(--texte-2); margin-top: 4px; }
+.c-violet { --cc: #7c3aed; } .c-bleu { --cc: #2563eb; } .c-orange { --cc: #f97316; }
+@media (max-width: 900px) { .courbes-srv { grid-template-columns: 1fr; } }
+.maj-srv { margin-bottom: 18px; }
+.liste-maj { list-style: none; margin: 0; padding: 0; }
+.liste-maj li { display: grid; grid-template-columns: 44px 1fr auto auto; gap: 10px; align-items: center; padding: 9px 4px; border-top: 1px solid rgba(17,24,39,.06); font-size: .88rem; }
+.liste-maj li:first-child { border-top: 0; } .liste-maj small { color: var(--texte-2); font-size: .74rem; } .liste-maj b { font: 600 .95rem var(--police-mono); }

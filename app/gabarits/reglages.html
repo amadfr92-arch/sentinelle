@@ -58,6 +58,11 @@
     <div><strong>Liaison avec Telegram</strong><p>{% if telegram %}Reliée : les alertes partent vers votre conversation avec le robot.{% else %}Non configurée (SENTINELLE_TELEGRAM_JETON et SENTINELLE_TELEGRAM_CHAT).{% endif %}</p></div>
     {% if telegram %}<form method="post" action="/reglages/telegram-test"><button class="discret" type="submit">Envoyer un test</button></form>{% else %}<span class="badge attention">À configurer</span>{% endif %}
   </div>
+  <div class="reglage-ligne">
+    <div><strong>Mode maintenance</strong><p>{% if maintenance %}En cours jusqu’à {{ maintenance|heure_courte }} : aucune alerte n’est envoyée.{% else %}Met les alertes en silence pendant que vous travaillez sur le serveur (redémarrages, arrêts volontaires). Un message à la fin dit combien ont été tues.{% endif %}</p></div>
+    <div class="push-boutons">{% if maintenance %}<form method="post" action="/maintenance?retour=/reglages%23notifications"><input type="hidden" name="minutes" value="0"><button type="submit">Terminer</button></form>
+    {% else %}{% for m, n in [(30, "30 min"), (60, "1 h"), (120, "2 h")] %}<form method="post" action="/maintenance?retour=/reglages%23notifications"><input type="hidden" name="minutes" value="{{ m }}"><button type="submit" class="discret petit">{{ n }}</button></form>{% endfor %}{% endif %}</div>
+  </div>
   <form method="post" action="/reglages/notifications">
     <label class="reglage-ligne interrupteur"><div><strong>Alertes sur l’iPhone</strong><p>Notifications de l’application installée (appareils ci-dessus).</p></div><input type="checkbox" name="iphone" value="1" role="switch" {% if push_actif %}checked{% endif %}></label>
     <label class="reglage-ligne interrupteur"><div><strong>Alertes sur Telegram</strong><p>Avec les boutons « Débloquer » et « C’est moi ».</p></div><input type="checkbox" name="telegram" value="1" role="switch" {% if telegram_actif %}checked{% endif %}></label>

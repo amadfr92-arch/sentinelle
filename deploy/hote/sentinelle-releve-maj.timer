@@ -1,0 +1,9 @@
+[Unit]
+Description=Relevé des mises à jour en attente, chaque matin à 6 h 40
+
+[Timer]
+OnCalendar=*-*-* 06:40
+Persistent=true
+
+[Install]
+WantedBy=timers.target

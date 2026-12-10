@@ -49,8 +49,42 @@ def _page_pour(texte: str) -> str:
     return "/alertes"
 
 
+# ---------- Mode maintenance : alertes mises en silence pendant que Roger travaille sur le serveur ----------
+
+def maintenance_jusqua() -> int:
+    t = int(db.reglage("maintenance.jusqua", "0") or 0)
+    return t if t > time.time() else 0
+
+
+def demarrer_maintenance(minutes: int) -> int:
+    fin = int(time.time()) + max(5, min(minutes, 24 * 60)) * 60
+    db.ecrire_reglage("maintenance.jusqua", str(fin))
+    db.ecrire_reglage("maintenance.silences", "0")
+    return fin
+
+
+def arreter_maintenance() -> None:
+    db.ecrire_reglage("maintenance.jusqua", str(int(time.time()) - 1))
+
+
+def fin_de_maintenance() -> str | None:
+    """Message unique à la fin d'une maintenance, avec le nombre d'alertes mises en silence."""
+    fin = int(db.reglage("maintenance.jusqua", "0") or 0)
+    if not fin or fin > time.time() or db.reglage("maintenance.annoncee") == str(fin):
+        return None
+    db.ecrire_reglage("maintenance.annoncee", str(fin))
+    n = int(db.reglage("maintenance.silences", "0") or 0)
+    return ("🛠️ Fin de la maintenance\nLes alertes sont de nouveau envoyées."
+            + (f" {n} alerte(s) ont été mises en silence pendant ce temps : voir Alertes et Journal." if n else " Aucune alerte pendant ce temps."))
+
+
 def envoyer(texte: str, r: Reglages, boutons: list[tuple[str, str]] | None = None) -> bool:
-    """Envoie l'alerte en notification sur les iPhone abonnés et sur Telegram (selon les réglages)."""
+    """Envoie l'alerte en notification sur les iPhone abonnés et sur Telegram (selon les réglages).
+    En maintenance, rien n'est envoyé (seulement compté), sauf les messages de maintenance eux-mêmes."""
+    if maintenance_jusqua() and not texte.startswith("🛠️"):
+        db.ecrire_reglage("maintenance.silences", str(int(db.reglage("maintenance.silences", "0") or 0) + 1))
+        log.info("maintenance : alerte mise en silence")
+        return False
     pousse = 0
     try:
         from . import push
@@ -206,6 +240,11 @@ def resume(r: Reglages, maintenant: int | None = None) -> str:
         lignes += ["", f"🖥️ Serveur : mémoire {d['memoire']} %{temp}", f"💾 {pleins}"]
         arretees = [m for m in d["machines"] if m["statut"] != "running"]
         lignes.append(f"▶️ {len(d['machines']) - len(arretees)} machine(s) en marche, {len(arretees)} arrêtée(s)")
+    maj = serveur.mises_a_jour()
+    if maj and maj["total"] and t - maj["t"] < 2 * 86400:
+        avec = [m for m in maj["machines"] if m.get("total")]
+        lignes.append(f"📦 {maj['total']} mise(s) à jour en attente" + (f", dont {maj['securite']} de sécurité" if maj["securite"] else "")
+                      + " : " + ", ".join(f"{m['nom']} ({m['total']})" for m in avec[:5]))
     return "\n".join(lignes)
 
 

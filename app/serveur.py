@@ -48,7 +48,7 @@ def noter_materiel(texte: str) -> bool:
     """« STOCKAGE [json] » ou « DISQUES [json] » envoyés toutes les 10 min par le relais de l'hôte."""
     import json
     genre, _, corps = texte.partition(" ")
-    if genre not in ("STOCKAGE", "DISQUES"):
+    if genre not in ("STOCKAGE", "DISQUES", "MAJ"):
         return False
     try:
         liste = json.loads(corps)
@@ -56,10 +56,69 @@ def noter_materiel(texte: str) -> bool:
         return False
     if not isinstance(liste, list):
         return False
+    if genre == "MAJ":  # relevé quotidien : gardé en base (il doit survivre plus de 30 min et aux redémarrages)
+        db.ecrire_reglage("maj.releve", json.dumps({"t": int(time.time()), "machines": [x for x in liste if isinstance(x, dict)]}))
+        return True
     _materiel[genre] = (time.time(), [x for x in liste if isinstance(x, dict)])
     if genre == "DISQUES":
         noter_temperatures(_materiel[genre][1])
     return True
+
+
+def mises_a_jour() -> dict | None:
+    """Dernier relevé des mises à jour en attente : {t, machines: [{id, nom, type, total, securite}]}."""
+    import json
+    try:
+        d = json.loads(db.reglage("maj.releve", "") or "null")
+    except ValueError:
+        return None
+    if d:
+        d["machines"].sort(key=lambda m: (-m.get("securite", 0), -m.get("total", 0), m.get("id", 0)))
+        d["total"] = sum(m.get("total", 0) for m in d["machines"])
+        d["securite"] = sum(m.get("securite", 0) for m in d["machines"])
+    return d
+
+
+# ---------- Historique du serveur (processeur, mémoire, température) : une mesure par minute, 7 jours gardés ----------
+
+SCHEMA_MESURES = "CREATE TABLE IF NOT EXISTS mesures_serveur (t INTEGER PRIMARY KEY, cpu REAL, memoire REAL, temperature REAL);"
+
+
+def noter_mesure(d: dict | None) -> None:
+    if not d or d.get("erreur"):
+        return
+    with db.connexion() as c:
+        c.executescript(SCHEMA_MESURES)
+        c.execute("INSERT OR REPLACE INTO mesures_serveur (t, cpu, memoire, temperature) VALUES (?,?,?,?)",
+                  (d["t"], d.get("cpu"), d.get("memoire"), d.get("temperature")))
+        c.execute("DELETE FROM mesures_serveur WHERE t < ?", (d["t"] - 7 * 86400,))
+
+
+def historique(heures: int = 24, largeur: int = 600, hauteur: int = 130) -> dict:
+    """Courbes du processeur, de la mémoire et de la température (moyennes par tranche, ~240 points)."""
+    fin = int(time.time())
+    debut = fin - heures * 3600
+    tranche = max(60, heures * 3600 // 240)
+    with db.connexion() as c:
+        c.executescript(SCHEMA_MESURES)
+        lignes = c.execute("SELECT (t - ?) / ? AS b, AVG(cpu) AS cpu, AVG(memoire) AS memoire, AVG(temperature) AS temperature, "
+                           "MAX(cpu) AS cpu_max, MAX(temperature) AS temp_max FROM mesures_serveur WHERE t > ? GROUP BY b ORDER BY b",
+                           (debut, tranche, debut)).fetchall()
+    sortie = {"heures": heures, "largeur": largeur, "hauteur": hauteur, "n": len(lignes), "debut": debut, "fin": fin}
+    for cle, bas, haut in (("cpu", 0, 100), ("memoire", 0, 100), ("temperature", 20, 100)):
+        pts = [(l["b"] * tranche, l[cle]) for l in lignes if l[cle] is not None]
+        if len(pts) < 2:
+            sortie[cle] = None
+            continue
+        valeurs = [v for _, v in pts]
+        if cle == "temperature":  # échelle resserrée autour des valeurs pour voir les variations
+            bas, haut = max(0, min(valeurs) - 5), max(valeurs) + 5
+        xy = [(round(x / (heures * 3600) * largeur, 1), round(hauteur - (v - bas) / ((haut - bas) or 1) * hauteur, 1)) for x, v in pts]
+        trace = "M" + " L".join(f"{x} {y}" for x, y in xy)
+        sortie[cle] = {"trace": trace, "aire": f"{trace} L{xy[-1][0]} {hauteur} L{xy[0][0]} {hauteur} Z",
+                       "min": round(min(valeurs), 1), "max": round(max(valeurs), 1), "moyenne": round(sum(valeurs) / len(valeurs), 1),
+                       "dernier": round(valeurs[-1], 1), "bas": round(bas), "haut": round(haut)}
+    return sortie
 
 
 # ---------- Historique des températures des disques (une mesure toutes les 10 min, 7 jours gardés) ----------
