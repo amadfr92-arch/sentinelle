@@ -734,3 +734,15 @@ def test_sauvegardes_proxmox(connecte):
     assert any("104 portfolio" in m for m in msgs) and any("90.0 %" in m for m in msgs)
     assert sauvegardes.alertes() == []  # une seule fois
     assert "Sauvegardes Proxmox" in connecte.get("/serveur").text
+
+
+def test_aucune_variable_ne_masque_un_module():
+    """Une variable locale portant le nom d'un module importé (ex. « rapport ») a fait planter la boucle de surveillance le 10/12."""
+    import ast
+    from pathlib import Path
+    arbre = ast.parse((Path(__file__).parent.parent / "app" / "main.py").read_text())
+    modules = {a.asname or a.name for n in arbre.body if isinstance(n, ast.ImportFrom) and n.module is None and n.level == 1 for a in n.names}
+    fautes = [(f.name, c.id, c.lineno) for f in ast.walk(arbre) if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))
+              for m in ast.walk(f) if isinstance(m, (ast.Assign, ast.AnnAssign))
+              for c in (m.targets if isinstance(m, ast.Assign) else [m.target]) if isinstance(c, ast.Name) and c.id in modules]
+    assert not [f for f in fautes if f[0] != "detail_site"], fautes
