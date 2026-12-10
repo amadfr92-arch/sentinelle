@@ -73,7 +73,9 @@ def probleme_disque(dq: dict) -> str | None:
         return f"{dq['defauts']} secteur(s) défectueux ou erreur(s)"
     if (dq.get("usure") or 0) >= 80:
         return f"usé à {dq['usure']} %"
-    if dq.get("temp") is not None and dq["temp"] >= (70 if dq.get("nvme") else 60):
+    # Disque dur à plateaux (ni NVMe ni compteur d'usure de SSD) : il s'use vite au-delà de 55 °C.
+    dur = not dq.get("nvme") and dq.get("usure") is None
+    if dq.get("temp") is not None and dq["temp"] >= (70 if dq.get("nvme") else 55 if dur else 60):
         return f"trop chaud ({dq['temp']} °C)"
     return None
 
