@@ -41,7 +41,12 @@ for ligne in sys.stdin.read().split("\n{"):
         "sain": j.get("smart_status", {}).get("passed"), "temp": j.get("temperature", {}).get("current"),
         "heures": j.get("power_on_time", {}).get("hours"),
         "usure": n.get("percentage_used") if n else (100 - a[177]["value"] if 177 in a else None),
-        "defauts": (n.get("media_errors") or 0) if n else sum(int(a.get(k, {}).get("raw", {}).get("value") or 0) for k in (5, 197, 198))})
+        "defauts": (n.get("media_errors") or 0) if n else sum(int(a.get(k, {}).get("raw", {}).get("value") or 0) for k in (5, 197, 198)),
+        # Total écrit/lu sur toute la vie du disque, en octets (NVMe : unités de 512 000 octets ; SATA : attributs 241/242 × taille de bloc).
+        "ecrit": (n["data_units_written"] * 512000 if n.get("data_units_written") is not None else None) if n
+                 else (a[241]["raw"]["value"] * j.get("logical_block_size", 512) if 241 in a else None),
+        "lu": (n["data_units_read"] * 512000 if n.get("data_units_read") is not None else None) if n
+              else (a[242]["raw"]["value"] * j.get("logical_block_size", 512) if 242 in a else None)})
 print(json.dumps(sortie))')"
   fi
   i=$((i + 1)); sleep 3

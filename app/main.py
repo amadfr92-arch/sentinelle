@@ -264,6 +264,13 @@ gabarits.env.filters["drapeau"] = drapeau
 gabarits.env.globals["REGLES"] = detection.REGLES
 
 
+def volume(n: int | float | None) -> str:
+    """Volume en unités décimales, comme les fabricants de disques (1 To = 10^12 octets)."""
+    if not n:
+        return "—"
+    return f"{n / 1e12:.1f} To".replace(".", ",") if n >= 1e12 else f"{n / 1e9:.0f} Go"
+
+
 def octets(n: int | float | None) -> str:
     if not n:
         return "—"
@@ -275,6 +282,7 @@ def octets(n: int | float | None) -> str:
 
 
 gabarits.env.filters["octets"] = octets
+gabarits.env.filters["volume"] = volume
 gabarits.env.globals["probleme_disque"] = serveur.probleme_disque
 import math as _math  # noqa: E402
 gabarits.env.globals.update(cos=_math.cos, sin=_math.sin)
