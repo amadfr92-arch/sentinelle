@@ -1582,3 +1582,5 @@ a.rech-item, a.rech-item:visited, .rech-txt b, a.reglage-ligne, a.reglage-ligne:
 .liste-maj { list-style: none; margin: 0; padding: 0; }
 .liste-maj li { display: grid; grid-template-columns: 44px 1fr auto auto; gap: 10px; align-items: center; padding: 9px 4px; border-top: 1px solid rgba(17,24,39,.06); font-size: .88rem; }
 .liste-maj li:first-child { border-top: 0; } .liste-maj small { color: var(--texte-2); font-size: .74rem; } .liste-maj b { font: 600 .95rem var(--police-mono); }
+.liste-sauv li { grid-template-columns: 44px 1fr auto auto; }
+#sauvegardes .pool-ligne { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; margin: 4px 0 14px; font-size: .88rem; }

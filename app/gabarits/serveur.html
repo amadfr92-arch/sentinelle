@@ -19,6 +19,18 @@
   {% endfor %}
   </div>{% endif %}
 </section>
+{% if sauv %}<section class="panneau maj-srv" id="sauvegardes" aria-labelledby="t-sauv">
+  <div class="widget-tete"><h2 id="t-sauv">Sauvegardes Proxmox <small>disque Seagate Z1DCE3M8 · relevé {{ sauv.t|quand }} · alerte si une machine n’est pas sauvegardée depuis 36 h</small></h2></div>
+  {% if sauv.pct is not none %}<div class="pool-ligne"><span>Disque de sauvegarde</span>
+    <div class="barre-pct" role="img" aria-label="{{ sauv.pct }} % utilisé"><span class="{{ 'danger' if sauv.pct >= 85 else ('attention' if sauv.pct >= 70 else 'ok') }}" style="width: {{ sauv.pct }}%"></span></div>
+    <strong>{{ sauv.utilise|volume }} / {{ sauv.total|volume }}</strong></div>{% endif %}
+  <ul class="liste-maj liste-sauv">{% for m in sauv.machines %}<li>
+    <span class="mono">{{ m.id }}</span><span>{{ m.nom }} <small>{{ "chaque nuit" if m.nuit else "chaque dimanche ou non planifiée" }}</small></span>
+    <span class="doux">{% if m.derniere %}{{ m.derniere|quand }}{% if m.taille %} · {{ m.taille }}{% endif %}{% else %}jamais{% endif %}</span>
+    {% if m.echec %}<span class="badge danger" title="{{ m.echec }}">échec</span>{% elif m.retard %}<span class="badge attention">en retard</span>{% elif m.derniere %}<span class="badge ok">OK</span>{% else %}<span class="badge">—</span>{% endif %}
+  </li>{% endfor %}</ul>
+  <p class="note">Configuration dans Proxmox : Centre de données → Sauvegarde (Sentinelle ne fait que lire).</p>
+</section>{% endif %}
 {% if maj %}<section class="panneau maj-srv" aria-labelledby="t-maj">
   <div class="widget-tete"><h2 id="t-maj">Mises à jour en attente <small>relevé du {{ maj.t|dh }} · lecture seule, rien n’est installé</small></h2></div>
   {% if not maj.total %}<p class="vide-etat">{{ icone("ok") }} Tout est à jour sur les {{ maj.machines|length }} machines relevées.</p>{% else %}

@@ -1,10 +1,11 @@
 #!/bin/bash
 # Sauvegarde nocturne de la base de Sentinelle (conteneur 109), sur l'hôte Proxmox.
 # Copie cohérente (API de sauvegarde SQLite, en lecture seule), compressée, 30 jours gardés.
-# Dossier : /var/lib/vz/sauvegardes/sentinelle (même disque que le 109 : à déplacer sur un disque séparé quand il y en aura un).
+# Dossier : /mnt/sauvegardes/sentinelle, sur le disque de sauvegarde (Seagate Z1DCE3M8), séparé du disque du 109.
+# Si ce disque n'est pas monté, repli sur /var/lib/vz/sauvegardes/sentinelle (même disque que le 109, mieux que rien).
 set -euo pipefail
 umask 077
-DEST=${DEST:-/var/lib/vz/sauvegardes/sentinelle}
+if mountpoint -q /mnt/sauvegardes; then DEST=${DEST:-/mnt/sauvegardes/sentinelle}; else DEST=${DEST:-/var/lib/vz/sauvegardes/sentinelle}; echo "disque de sauvegarde absent : repli sur $DEST" >&2; fi
 JOUR=$(date +%F)
 mkdir -p "$DEST"
 pct exec 109 -- python3 -c "

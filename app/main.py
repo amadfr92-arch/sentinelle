@@ -24,7 +24,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import audit, connexions, db, interface, detection, disponibilite, journaux, carte, listes, navigateurs, notifications, push, rapport, pays, reputation, securite, serveur, totp
+from . import audit, connexions, db, interface, detection, disponibilite, journaux, carte, listes, navigateurs, notifications, push, rapport, sauvegardes, pays, reputation, securite, serveur, totp
 from .config import reglages
 
 log = logging.getLogger("sentinelle")
@@ -44,6 +44,7 @@ async def cycle(app: FastAPI):
     connexions.initialiser()
     push.initialiser()
     rapport.initialiser()
+    sauvegardes.initialiser()
     await asyncio.to_thread(detection.ranger_alertes_neutralisees)
     boucle = asyncio.get_running_loop()
     transport_cx, recepteur_cx = await boucle.create_datagram_endpoint(lambda: connexions.Recepteur(R.sources_connexions), local_addr=("0.0.0.0", R.port_connexions))
@@ -94,9 +95,9 @@ async def cycle(app: FastAPI):
                 resume = await asyncio.to_thread(notifications.resume_a_envoyer, R)
                 if resume:
                     await asyncio.to_thread(notifications.envoyer, resume, R)
-                rapport = await asyncio.to_thread(notifications.rapport_a_envoyer, R)
-                if rapport:
-                    await asyncio.to_thread(notifications.envoyer, rapport, R)
+                rapport_hebdo = await asyncio.to_thread(notifications.rapport_a_envoyer, R)
+                if rapport_hebdo:
+                    await asyncio.to_thread(notifications.envoyer, rapport_hebdo, R)
                 # Audit automatique : une fois par nuit (3 h 30), seuls les changements sont signalés.
                 if await asyncio.to_thread(audit.du_jour):
                     for m in await asyncio.to_thread(audit.executer, R):
@@ -105,6 +106,13 @@ async def cycle(app: FastAPI):
                 if int(db.reglage("reputation.maj", "0") or 0) < time.time() - 86400:
                     await asyncio.to_thread(reputation.mettre_a_jour, R)
                 tour += 1
+                if tour % 10 == 1:  # sauvegardes Proxmox : relevé toutes les 10 min (le 1er tour aussi)
+                    try:
+                        await asyncio.to_thread(sauvegardes.relever, R)
+                        for m in await asyncio.to_thread(sauvegardes.alertes):
+                            await asyncio.to_thread(notifications.envoyer, m, R)
+                    except Exception:  # noqa: BLE001
+                        log.warning("relevé des sauvegardes Proxmox impossible", exc_info=True)
                 if tour % 60 == 0:  # chaque heure
                     await asyncio.to_thread(detection.purger, R)
                     await asyncio.to_thread(listes.purger_expirees)
@@ -949,7 +957,8 @@ def page_serveur(request: Request, partiel: int = 0, historique: str = "24h"):
     if partiel:  # seulement la partie mesurée, pour l'actualisation en direct
         return gabarits.TemplateResponse(request, "_serveur_vivant.html", ctx)
     heures = 168 if historique == "7j" else 24
-    return page(request, "serveur.html", hist=serveur.historique(heures), historique=historique, maj=serveur.mises_a_jour(), **ctx)
+    return page(request, "serveur.html", hist=serveur.historique(heures), historique=historique, maj=serveur.mises_a_jour(),
+                sauv=sauvegardes.etat(), **ctx)
 
 
 @app.post("/pays/bloquer")

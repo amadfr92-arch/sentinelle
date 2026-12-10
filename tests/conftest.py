@@ -32,6 +32,8 @@ from app import push as _push  # noqa: E402
 _push.initialiser()
 from app import rapport as _rapport  # noqa: E402
 _rapport.initialiser()
+from app import sauvegardes as _sauv  # noqa: E402
+_sauv.initialiser()
 
 
 @pytest.fixture()

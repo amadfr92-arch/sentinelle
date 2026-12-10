@@ -712,3 +712,25 @@ def test_releve_mises_a_jour(connecte):
     d = serveur.mises_a_jour()
     assert d["total"] == 3 and d["securite"] == 1 and d["machines"][0]["nom"] == "proxmox"
     assert "1 sécurité" in connecte.get("/serveur").text
+
+
+def test_sauvegardes_proxmox(connecte):
+    import json as _j, time as _t
+    from app import sauvegardes, serveur
+    j = sauvegardes.analyser_journal(["INFO: Starting Backup of VM 103 (lxc)", "INFO: archive file size: 1.2GB", "INFO: Finished Backup of VM 103 (00:00:31)",
+                                      "INFO: Starting Backup of VM 104 (lxc)", "ERROR: Backup of VM 104 failed - disque plein"])
+    assert j[103]["ok"] and j[103]["taille"] == "1.2GB" and not j[104]["ok"] and "plein" in j[104]["erreur"]
+    t = int(_t.time())
+    with db.connexion() as c:
+        c.execute("INSERT INTO sauvegardes_proxmox VALUES ('u1', 103, ?, 1, '1.2GB', '00:00:31', NULL)", (t - 3600,))
+        c.execute("INSERT INTO sauvegardes_proxmox VALUES ('u1', 104, ?, 0, NULL, NULL, 'disque plein')", (t - 3600,))
+    db.ecrire_reglage("sauvegardes.etat", _j.dumps({"t": t, "utilise": 90, "total": 100, "actif": True,
+                      "taches": [{"id": "sauvegarde-nuit", "schedule": "01:00", "all": 1, "exclude": "107", "enabled": 1}]}))
+    serveur._dernier.clear(); serveur._dernier.update({"machines": [{"id": 103, "nom": "komentrip"}, {"id": 104, "nom": "portfolio"}, {"id": 107, "nom": "jeux"}]})
+    e = sauvegardes.etat()
+    lignes = {m["id"]: m for m in e["machines"]}
+    assert lignes[103]["retard"] is False and lignes[104]["retard"] and lignes[104]["echec"] == "disque plein" and not lignes[107]["nuit"]
+    msgs = sauvegardes.alertes()
+    assert any("104 portfolio" in m for m in msgs) and any("90.0 %" in m for m in msgs)
+    assert sauvegardes.alertes() == []  # une seule fois
+    assert "Sauvegardes Proxmox" in connecte.get("/serveur").text
