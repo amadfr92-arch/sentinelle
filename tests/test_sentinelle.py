@@ -653,3 +653,15 @@ def test_statut_carte_rapport(connecte, client):
     r = client.get("/statut")  # publique : pas de connexion demandée
     assert r.status_code == 200 and "Tous les services fonctionnent" in r.text and "Portfolio" in r.text
     assert "exemple.fr" not in r.text and "203.0.113" not in r.text  # ni URL ni adresse IP sur la page publique
+
+
+def test_releve_disques_long_accepte():
+    import json as _j
+    from app import connexions, serveur
+    rec = connexions.Recepteur({"192.168.1.14"})
+    disques = [{"disque": f"/dev/sd{c}", "modele": "Samsung SSD 850 EVO 500GB", "nvme": False, "sain": True, "temp": 30 + i,
+                "heures": 1000, "usure": 2, "defauts": 0} for i, c in enumerate("abcdefghij")]
+    rec.datagram_received(("proxmox|DISQUES " + _j.dumps(disques)).encode(), ("192.168.1.14", 5515))
+    assert len(_j.dumps(disques)) > 1000
+    rec.vider()
+    assert len(serveur.materiel("DISQUES")) == 10
