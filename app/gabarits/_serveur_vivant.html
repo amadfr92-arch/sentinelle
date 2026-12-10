@@ -54,11 +54,13 @@
       <p class="note" style="margin:-8px 0 0">métadonnées {{ ("%.1f"|format(p.meta))|replace(".", ",") }} % · alerte à 85 % (métadonnées 80 %)</p>
       {% endfor %}</div>{% endif %}
     {% if d.disques_sante %}<div class="defile cartes-mobile"><table class="cartes">
-      <thead><tr><th>Disque</th><th>Modèle</th><th>Santé</th><th class="nb">Température</th><th class="nb">Usure</th><th class="nb">Défauts</th><th class="nb">Heures</th></tr></thead>
+      <thead><tr><th>Disque</th><th>Modèle</th><th>Santé</th><th class="nb">Température</th><th>24 h</th><th class="nb">Usure</th><th class="nb">Défauts</th><th class="nb">Heures</th></tr></thead>
       <tbody>{% for dq in d.disques_sante %}{% set pb = probleme_disque(dq) %}<tr>
-        <td data-label="Disque" class="mono">{{ dq.disque }}</td><td data-label="Modèle">{{ dq.modele }}</td>
+        <td data-label="Disque" class="mono">{{ dq.disque }}{% if dq.serie %}<br><small class="doux">{{ dq.serie }}</small>{% endif %}</td><td data-label="Modèle">{{ dq.modele }}</td>
         <td data-label="Santé">{% if pb %}<span class="badge danger">{{ icone("attention") }}{{ pb }}</span>{% else %}<span class="badge ok">{{ icone("ok") }}bon</span>{% endif %}</td>
         <td data-label="Température" class="nb">{{ (dq.temp ~ " °C") if dq.temp is not none else "—" }}</td>
+        {% set cb = d.courbes_temp.get(dq.serie or dq.disque) if d.courbes_temp else none %}
+        <td data-label="24 h" class="courbe-temp-cellule" data-k="ct-{{ dq.serie or dq.disque }}">{% if cb %}<span class="courbe-temp"><svg viewBox="0 0 {{ cb.largeur }} {{ cb.hauteur }}" role="img" aria-label="Température sur 24 h : de {{ cb.min|round|int }} à {{ cb.max|round|int }} °C" preserveAspectRatio="none"><path class="ct-aire" d="{{ cb.aire }}"/><path class="ct-ligne" d="{{ cb.trace }}"/><circle class="ct-point" cx="{{ cb.dernier[0] }}" cy="{{ cb.dernier[1] }}" r="2"/></svg><small>{{ cb.min|round|int }}–{{ cb.max|round|int }} °C</small></span>{% else %}<small class="doux">en cours</small>{% endif %}</td>
         <td data-label="Usure" class="nb">{{ (dq.usure ~ " %") if dq.usure is not none else "—" }}</td>
         <td data-label="Défauts" class="nb">{{ dq.defauts }}</td>
         <td data-label="Heures" class="nb">{{ dq.heures if dq.heures is not none else "—" }}</td></tr>{% endfor %}</tbody>

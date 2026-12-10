@@ -37,7 +37,7 @@ for ligne in sys.stdin.read().split("\n{"):
         continue
     a = {x["id"]: x for x in j.get("ata_smart_attributes", {}).get("table", [])}
     n = j.get("nvme_smart_health_information_log", {})
-    sortie.append({"disque": j.get("device", {}).get("name"), "modele": j.get("model_name"), "nvme": bool(n),
+    sortie.append({"disque": j.get("device", {}).get("name"), "modele": j.get("model_name"), "serie": j.get("serial_number"), "nvme": bool(n),
         "sain": j.get("smart_status", {}).get("passed"), "temp": j.get("temperature", {}).get("current"),
         "heures": j.get("power_on_time", {}).get("hours"),
         "usure": n.get("percentage_used") if n else (100 - a[177]["value"] if 177 in a else None),

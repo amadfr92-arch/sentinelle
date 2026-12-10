@@ -1546,3 +1546,11 @@ a.rech-item, a.rech-item:visited, .rech-txt b, a.reglage-ligne, a.reglage-ligne:
   .rapport { box-shadow: none; border: 0; padding: 0; max-width: none; border-radius: 0; }
   .rapport section { break-inside: avoid; } .rapport-chiffres div { background: #f4f6f8 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* 29. Courbe de température des disques (24 h) */
+.courbe-temp { display: inline-flex; align-items: center; gap: 8px; }
+.courbe-temp svg { width: 110px; height: 30px; overflow: visible; }
+.courbe-temp small { font: 500 .72rem var(--police-mono); color: var(--texte-2); white-space: nowrap; }
+.ct-ligne { fill: none; stroke: #f97316; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.ct-aire { fill: rgba(249,115,22,.12); stroke: none; }
+.ct-point { fill: #f97316; }

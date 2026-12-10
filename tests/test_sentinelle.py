@@ -665,3 +665,14 @@ def test_releve_disques_long_accepte():
     assert len(_j.dumps(disques)) > 1000
     rec.vider()
     assert len(serveur.materiel("DISQUES")) == 10
+
+
+def test_courbe_temperature_disques():
+    import time as _t
+    from app import serveur
+    t = int(_t.time())
+    for k in range(6):
+        serveur.noter_temperatures([{"disque": "/dev/sdd", "serie": "Z1DCET0Q", "temp": 44 + k}], t - (5 - k) * 600)
+    serveur._courbes["t"] = 0
+    cb = serveur.courbes_temperatures()
+    assert cb["Z1DCET0Q"]["min"] == 44 and cb["Z1DCET0Q"]["max"] == 49 and cb["Z1DCET0Q"]["trace"].startswith("M")

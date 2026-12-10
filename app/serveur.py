@@ -57,7 +57,60 @@ def noter_materiel(texte: str) -> bool:
     if not isinstance(liste, list):
         return False
     _materiel[genre] = (time.time(), [x for x in liste if isinstance(x, dict)])
+    if genre == "DISQUES":
+        noter_temperatures(_materiel[genre][1])
     return True
+
+
+# ---------- Historique des températures des disques (une mesure toutes les 10 min, 7 jours gardés) ----------
+
+SCHEMA_TEMP = """
+CREATE TABLE IF NOT EXISTS temperatures_disques (cle TEXT NOT NULL, t INTEGER NOT NULL, temp REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS temperatures_disques_cle_t ON temperatures_disques (cle, t);
+"""
+
+
+def cle_disque(dq: dict) -> str:
+    """Identifiant stable : numéro de série (les noms sda, sdb… peuvent changer au démarrage)."""
+    return str(dq.get("serie") or dq.get("disque") or "?")
+
+
+def noter_temperatures(disques: list[dict], t: int | None = None) -> None:
+    t = t or int(time.time())
+    lignes = [(cle_disque(dq), t, float(dq["temp"])) for dq in disques if isinstance(dq.get("temp"), (int, float))]
+    with db.connexion() as c:
+        c.executescript(SCHEMA_TEMP)
+        c.executemany("INSERT INTO temperatures_disques (cle, t, temp) VALUES (?,?,?)", lignes)
+        c.execute("DELETE FROM temperatures_disques WHERE t < ?", (t - 7 * 86400,))
+
+
+_courbes: dict = {"t": 0, "val": {}}
+
+
+def courbes_temperatures(heures: int = 24, largeur: int = 120, hauteur: int = 30) -> dict[str, dict]:
+    """Pour chaque disque : tracé SVG de la température sur les dernières heures, min et max (mis en cache 1 min)."""
+    if time.time() - _courbes["t"] < 60:
+        return _courbes["val"]
+    debut = int(time.time()) - heures * 3600
+    with db.connexion() as c:
+        c.executescript(SCHEMA_TEMP)
+        lignes = c.execute("SELECT cle, t, temp FROM temperatures_disques WHERE t > ? ORDER BY t", (debut,)).fetchall()
+    series: dict[str, list] = {}
+    for l in lignes:
+        series.setdefault(l["cle"], []).append((l["t"], l["temp"]))
+    resultat = {}
+    for cle, pts in series.items():
+        if len(pts) < 2:
+            continue
+        bas, haut = min(p[1] for p in pts), max(p[1] for p in pts)
+        ecart = max(haut - bas, 4)  # au moins 4 °C d'amplitude : un disque stable reste une ligne plate
+        milieu = (haut + bas) / 2
+        xy = [(round((p[0] - debut) / (heures * 3600) * largeur, 1), round(hauteur - 3 - ((p[1] - (milieu - ecart / 2)) / ecart) * (hauteur - 6), 1)) for p in pts]
+        trace = "M" + " L".join(f"{x} {y}" for x, y in xy)
+        resultat[cle] = {"trace": trace, "aire": f"{trace} L{xy[-1][0]} {hauteur} L{xy[0][0]} {hauteur} Z", "min": bas, "max": haut,
+                         "largeur": largeur, "hauteur": hauteur, "dernier": xy[-1]}
+    _courbes.update(t=time.time(), val=resultat)
+    return resultat
 
 
 def materiel(genre: str) -> list[dict]:
@@ -153,6 +206,7 @@ def releve(r: Reglages) -> dict | None:
         "gpus": gpus(),
         "pools": materiel("STOCKAGE"),
         "disques_sante": materiel("DISQUES"),
+        "courbes_temp": courbes_temperatures(),
         "stockages": stockages,
         "machines": machines,
     }
