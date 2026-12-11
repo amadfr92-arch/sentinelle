@@ -2,18 +2,20 @@
 {% from "_icones.html" import icone %}
 {% block titre %}Serveur{% endblock %}
 {% block contenu %}
-<div class="entete"><div><h1>Serveur Proxmox</h1><p class="sous">Relevé en direct par l’API en lecture seule · alerte Telegram au-delà de {{ seuils[0]|int }} % de mémoire, {{ seuils[1]|int }} % de disque, {{ seuils[2] }} °C, et quand une machine s’arrête</p></div></div>
+<div class="entete"><div><h1>Serveur Proxmox</h1><p class="sous">Relevé en direct par l’API en lecture seule · alerte Telegram au-delà de {{ seuils[0]|int }} % de mémoire, {{ seuils[1]|int }} % de disque, {{ seuils[2]|int }} °C, et quand une machine s’arrête</p></div></div>
 <section class="panneau historique-srv" aria-labelledby="t-hist">
   <div class="widget-tete"><h2 id="t-hist">Historique</h2>
     <nav class="segments" aria-label="Durée">{% for k, n in [("24h", "24 h"), ("7j", "7 jours")] %}<a href="/serveur?historique={{ k }}" {% if historique == k %}aria-current="true"{% endif %}>{{ n }}</a>{% endfor %}</nav></div>
   {% if not hist.cpu %}<p class="vide-etat">Les courbes se remplissent : une mesure par minute, visibles après quelques minutes.</p>{% else %}
   <div class="courbes-srv">
   {% for cle, nom, unite, classe in [("cpu", "Processeur", "%", "c-violet"), ("memoire", "Mémoire", "%", "c-bleu"), ("temperature", "Température du processeur", "°C", "c-orange")] %}{% set c = hist[cle] %}
-    {% if c %}<figure class="courbe-srv {{ classe }}">
+    {% if c %}<figure class="courbe-srv {{ classe }}" data-unite="{{ unite }}" data-points="{{ c.points }}" data-largeur="{{ hist.largeur }}" data-hauteur="{{ hist.hauteur }}" data-semaine="{{ 1 if historique == '7j' else 0 }}">
       <figcaption><span>{{ nom }}</span><b>{{ c.dernier|round|int }} {{ unite }}</b><small>moy. {{ c.moyenne|round|int }} · max {{ c.max|round|int }} {{ unite }}</small></figcaption>
       <svg viewBox="0 0 {{ hist.largeur }} {{ hist.hauteur }}" preserveAspectRatio="none" role="img" aria-label="{{ nom }} sur {{ '7 jours' if historique == '7j' else '24 heures' }} : de {{ c.min|round|int }} à {{ c.max|round|int }} {{ unite }}">
         <line class="grille" x1="0" x2="{{ hist.largeur }}" y1="{{ hist.hauteur / 2 }}" y2="{{ hist.hauteur / 2 }}"/>
-        <path class="aire" d="{{ c.aire }}"/><path class="ligne" d="{{ c.trace }}"/></svg>
+        <path class="aire" d="{{ c.aire }}"/><path class="ligne" d="{{ c.trace }}"/>
+        <line class="curseur" x1="0" x2="0" y1="0" y2="{{ hist.hauteur }}" style="display:none"/></svg>
+      <span class="curseur-point" hidden></span><span class="bulle-courbe" role="status" hidden></span>
       <div class="axe"><span>{{ "il y a 7 j" if historique == "7j" else "il y a 24 h" }}</span><span>maintenant</span></div>
     </figure>{% endif %}
   {% endfor %}
@@ -43,6 +45,34 @@
 <div id="vivant">{% include "_serveur_vivant.html" %}</div>
 {% endblock %}
 {% block script %}<script>
+// Lecture au doigt (ou à la souris) des courbes de l'historique : on glisse le long de la courbe, une bulle donne l'heure et la valeur.
+document.querySelectorAll(".courbe-srv[data-points]").forEach((fig) => {
+  const pts = JSON.parse(fig.dataset.points), svg = fig.querySelector("svg"), ligne = fig.querySelector(".curseur");
+  const point = fig.querySelector(".curseur-point"), bulle = fig.querySelector(".bulle-courbe");
+  const L = +fig.dataset.largeur, H = +fig.dataset.hauteur, unite = fig.dataset.unite, semaine = fig.dataset.semaine === "1";
+  const jours = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+  const quand = (t) => { const d = new Date(t * 1000), h = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    return semaine ? `${jours[d.getDay()]} ${d.getDate()} · ${h}` : h; };
+  const montrer = (clientX) => {
+    const r = svg.getBoundingClientRect(), x = Math.min(Math.max((clientX - r.left) / r.width * L, 0), L);
+    let i = 0, d = Infinity; for (let k = 0; k < pts.length; k++) { const e = Math.abs(pts[k][0] - x); if (e < d) { d = e; i = k; } }
+    const [px, py, t, v, vmax] = pts[i], gx = px / L * r.width, gy = py / H * r.height, fr = svg.getBoundingClientRect(), fg = fig.getBoundingClientRect();
+    ligne.setAttribute("x1", px); ligne.setAttribute("x2", px); ligne.style.display = "";
+    point.style.left = (fr.left - fg.left + gx) + "px"; point.style.top = (fr.top - fg.top + gy) + "px"; point.hidden = false;
+    bulle.textContent = `${quand(t)} · ${Math.round(v)} ${unite}` + (vmax !== undefined && Math.round(vmax) > Math.round(v) ? ` (pointe ${Math.round(vmax)})` : "");
+    bulle.hidden = false;
+    const bw = bulle.offsetWidth; bulle.style.left = Math.min(Math.max(fr.left - fg.left + gx - bw / 2, 4), fg.width - bw - 4) + "px";
+    bulle.style.top = (fr.top - fg.top - 6) + "px";
+  };
+  const cacher = () => { ligne.style.display = "none"; point.hidden = bulle.hidden = true; };
+  // Souris : la bulle suit le pointeur et disparaît en sortant. Doigt : elle suit le doigt et reste 2,5 s après l'avoir levé
+  // (sur iPhone, « pointerleave » arrive dès qu'on lève le doigt : on ne s'en sert que pour la souris).
+  let minuterie = 0;
+  svg.addEventListener("pointerdown", (e) => { clearTimeout(minuterie); montrer(e.clientX); });
+  svg.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" || e.buttons) { clearTimeout(minuterie); montrer(e.clientX); } });
+  svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") cacher(); });
+  svg.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") minuterie = setTimeout(cacher, 2500); });
+});
 // Actualisation en direct toutes les 1,5 s, en pause quand l'onglet est caché ; les jauges glissent vers leur nouvelle valeur.
 const zone = document.getElementById("vivant");
 setInterval(() => actualiserZone(zone, "/serveur?partiel=1"), 1500);

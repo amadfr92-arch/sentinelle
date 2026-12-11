@@ -1337,7 +1337,7 @@ html.lancement .lancement-ecran {
 .act-erreur .act-code { color: #b45309; background: rgba(245,158,11,.16); }
 .act-refus .act-code { color: #b91c1c; background: rgba(239,68,68,.14); }
 .act-panne .act-code { color: #6d28d9; background: rgba(124,58,237,.14); }
-[data-theme="sombre"] .act-code { filter: brightness(1.6); }
+
 .act-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .act-haut { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
 .act-req { font: 500 .86rem var(--police-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -1584,3 +1584,39 @@ a.rech-item, a.rech-item:visited, .rech-txt b, a.reglage-ligne, a.reglage-ligne:
 .liste-maj li:first-child { border-top: 0; } .liste-maj small { color: var(--texte-2); font-size: .74rem; } .liste-maj b { font: 600 .95rem var(--police-mono); }
 .liste-sauv li { grid-template-columns: 44px 1fr auto auto; }
 #sauvegardes .pool-ligne { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; margin: 4px 0 14px; font-size: .88rem; }
+
+/* 32. Lecture au doigt des courbes de l'historique */
+.courbe-srv { position: relative; }
+.courbe-srv svg { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+.courbe-srv .curseur { stroke: var(--cc); stroke-width: 1.2; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; opacity: .8; }
+.curseur-point { position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--cc); box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.25); pointer-events: none; }
+.bulle-courbe { position: absolute; transform: translateY(-100%); padding: 6px 10px; border-radius: 10px; background: #111; color: #fff; font: 600 .78rem var(--police-mono); white-space: nowrap; pointer-events: none; box-shadow: 0 6px 18px rgba(0,0,0,.25); z-index: 3; }
+[data-theme="sombre"] .bulle-courbe { background: #fff; color: #111; } [data-theme="sombre"] .curseur-point { box-shadow: 0 0 0 3px #1c1f2b, 0 2px 8px rgba(0,0,0,.4); }
+
+/* 33. Thème sombre : tous les éléments ajoutés depuis le 03/12 (contraste vérifié sur fond sombre) */
+[data-theme="sombre"] .filtres-pilules a { background: rgba(255,255,255,.08); color: #e5e7eb; border-color: rgba(255,255,255,.1); box-shadow: none; }
+[data-theme="sombre"] .filtres-pilules a[aria-current="page"] { background: #fff; color: #111; border-color: #fff; }
+[data-theme="sombre"] .compte-filtre, [data-theme="sombre"] .fil-titre span { background: rgba(255,255,255,.12); color: #e5e7eb; }
+[data-theme="sombre"] .filtres-pilules a[aria-current="page"] .compte-filtre { background: rgba(17,24,39,.12); color: #111; }
+[data-theme="sombre"] .notif { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.08); box-shadow: none; }
+[data-theme="sombre"] .liste-plus a, [data-theme="sombre"] .rech-idees a, [data-theme="sombre"] .rech-drapeau { background: rgba(255,255,255,.08); color: #f3f4f6; border-color: rgba(255,255,255,.08); }
+[data-theme="sombre"] .act + .act, [data-theme="sombre"] .reglage-ligne, [data-theme="sombre"] .liste-appareils li, [data-theme="sombre"] .liste-maj li { border-color: rgba(255,255,255,.08); }
+[data-theme="sombre"] .act:hover, [data-theme="sombre"] .classement-pays a:hover, [data-theme="sombre"] .reglages-sommaire a:hover { background: rgba(255,255,255,.06); }
+[data-theme="sombre"] .act-code { color: #4ade80; background: rgba(74,222,128,.14); }
+[data-theme="sombre"] .act-redir .act-code { color: #22d3ee; background: rgba(34,211,238,.14); }
+[data-theme="sombre"] .act-erreur .act-code { color: #fbbf24; background: rgba(251,191,36,.15); }
+[data-theme="sombre"] .act-refus .act-code { color: #f87171; background: rgba(248,113,113,.15); }
+[data-theme="sombre"] .act-panne .act-code { color: #c4b5fd; background: rgba(167,139,250,.16); }
+[data-theme="sombre"] .nav-robot { color: #c4b5fd; background: rgba(167,139,250,.16); }
+[data-theme="sombre"] .nav-script { color: #fbbf24; background: rgba(251,191,36,.15); }
+[data-theme="sombre"] .bandeau-ok { background: rgba(74,222,128,.14); color: #86efac; }
+[data-theme="sombre"] .reglages-sommaire a { color: #d1d5db; }
+@media (max-width: 900px) { [data-theme="sombre"] .reglages-sommaire a { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.1); color: #f3f4f6; } }
+[data-theme="sombre"] .interrupteur input[type=checkbox] { background: rgba(255,255,255,.22); }
+[data-theme="sombre"] .interrupteur input[type=checkbox]:checked { background: #34c759; }
+[data-theme="sombre"] .pilules-radio span { background: rgba(255,255,255,.08); color: #e5e7eb; }
+[data-theme="sombre"] .seuil, [data-theme="sombre"] .chiffres-donnees div, [data-theme="sombre"] .maintenance-rapide { background: rgba(255,255,255,.06); }
+[data-theme="sombre"] .cp-barre { background: rgba(255,255,255,.08); } [data-theme="sombre"] .cp-chiffres em { color: #f87171; }
+[data-theme="sombre"] .courbe-srv .grille { stroke: rgba(255,255,255,.1); }
+[data-theme="sombre"] .pastilles-couleur input:checked + span { box-shadow: 0 0 0 3px #1c1f2b, 0 0 0 5px #fff; }
+[data-theme="sombre"] .etat-vide-texte, [data-theme="sombre"] .note, [data-theme="sombre"] .doux { color: #a1a8b5; }

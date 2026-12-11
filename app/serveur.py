@@ -6,6 +6,7 @@ et conteneurs. Alerte quand un seuil est franchi, puis quand tout revient à la 
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 
@@ -115,7 +116,12 @@ def historique(heures: int = 24, largeur: int = 600, hauteur: int = 130) -> dict
             bas, haut = max(0, min(valeurs) - 5), max(valeurs) + 5
         xy = [(round(x / (heures * 3600) * largeur, 1), round(hauteur - (v - bas) / ((haut - bas) or 1) * hauteur, 1)) for x, v in pts]
         trace = "M" + " L".join(f"{x} {y}" for x, y in xy)
-        sortie[cle] = {"trace": trace, "aire": f"{trace} L{xy[-1][0]} {hauteur} L{xy[0][0]} {hauteur} Z",
+        # Pour la lecture au doigt : [x, y, heure, valeur] de chaque point (le maximum de la tranche aussi pour le processeur).
+        maxi = {"cpu": "cpu_max", "temperature": "temp_max"}.get(cle)
+        lus = [l for l in lignes if l[cle] is not None]
+        points = [[x, y, debut + l["b"] * tranche + tranche // 2, round(l[cle], 1)] + ([round(l[maxi], 1)] if maxi and l[maxi] is not None else [])
+                  for (x, y), l in zip(xy, lus)]
+        sortie[cle] = {"trace": trace, "aire": f"{trace} L{xy[-1][0]} {hauteur} L{xy[0][0]} {hauteur} Z", "points": json.dumps(points, separators=(",", ":")),
                        "min": round(min(valeurs), 1), "max": round(max(valeurs), 1), "moyenne": round(sum(valeurs) / len(valeurs), 1),
                        "dernier": round(valeurs[-1], 1), "bas": round(bas), "haut": round(haut)}
     return sortie
