@@ -770,3 +770,25 @@ def test_couleur_pilule(connecte):
     connecte.post("/reglages/apparence", data={"pilule_perso": "rouge;}"})  # refusé
     assert interface.apparence()["pilule_perso"] == "#12ab34"
     assert "--pilule-1: #12ab34" in connecte.get("/").text and "Couleur de la pilule" in connecte.get("/reglages").text
+
+
+def test_actions_rapides_alertes(connecte):
+    import time as _t
+    from app import listes
+    t = int(_t.time())
+    with db.connexion() as c:
+        c.execute("INSERT INTO sites (cle, nom, jeton_hash, cree_le) VALUES ('q','Q','h',0)")
+        for ip in ("203.0.113.70", "203.0.113.71", "203.0.113.71"):
+            c.execute("INSERT INTO alertes (site_id, ip, type, detail, nb, premiere, derniere, statut) VALUES (1,?,'scan','x',1,?,?,'nouvelle')", (ip, t, t))
+    d = connecte.post("/api/ui/alertes/1/lu").json()
+    assert d["ok"] and d["ancien"] == "nouvelle"
+    connecte.post("/api/ui/alertes/restaurer", json={"ids": [1], "statut": "nouvelle"})
+    d = connecte.post("/api/ui/alertes/2/bloquer").json()
+    assert d["ok"] and d["ip"] == "203.0.113.71" and set(d["alertes"]) == {2, 3} and listes.bloquee("203.0.113.71")
+    connecte.post("/api/ui/annuler-blocage", json={"entree": d["entree"], "alertes": d["alertes"]})
+    assert not listes.bloquee("203.0.113.71")
+    with db.connexion() as c:
+        assert {r[0] for r in c.execute("SELECT statut FROM alertes")} == {"nouvelle"}
+    d = connecte.post("/api/ui/alertes/tout-lu").json()
+    assert sorted(d["ids"]) == [1, 2, 3]
+    assert connecte.post("/api/ui/alertes/999/lu").status_code == 404

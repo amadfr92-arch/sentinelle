@@ -16,6 +16,8 @@
   appliquer(); m.addEventListener("change", appliquer); })();</script>
 <title>{% block titre %}Sentinelle{% endblock %} · Sentinelle</title>
 <link rel="preload" href="/static/polices/inter.woff2" as="font" type="font/woff2" crossorigin>
+<script>addEventListener("pagereveal", (e) => { if (sessionStorage.getItem("transition-retour")) { sessionStorage.removeItem("transition-retour");
+  if (e.viewTransition) { document.documentElement.classList.add("vt-retour"); e.viewTransition.finished.finally(() => document.documentElement.classList.remove("vt-retour")); } } });</script>
 <script>document.documentElement.classList.add("premier-affichage"); setTimeout(() => document.documentElement.classList.remove("premier-affichage"), 1500);</script>
 <link rel="stylesheet" href="/static/sentinelle.css?v={{ version_css() }}">
 {% include "_appli.html" %}
@@ -253,6 +255,51 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "/" || e.target.matches("input, textarea, select") || e.metaKey || e.ctrlKey) return;
   const c = document.querySelector(".recherche-pilule input"); if (c && c.offsetParent) { e.preventDefault(); c.focus(); }
 });
+// ----- Bandeau en bas de l'écran, avec « Annuler » pendant 5 s (comme Gmail) -----
+window.toast = (texte, annuler, duree = 5000) => {
+  document.querySelector(".toast")?.remove();
+  const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status");
+  t.innerHTML = '<span></span>' + (annuler ? '<button type="button">Annuler</button>' : "");
+  t.firstChild.textContent = texte; document.body.append(t);
+  requestAnimationFrame(() => t.classList.add("visible"));
+  const fermer = () => { t.classList.remove("visible"); setTimeout(() => t.remove(), 300); };
+  const minuterie = setTimeout(fermer, duree);
+  if (annuler) t.querySelector("button").addEventListener("click", async () => {
+    clearTimeout(minuterie); t.querySelector("button").disabled = true;
+    try { await annuler(); t.firstChild.textContent = "Annulé"; } catch (e) { t.firstChild.textContent = "Impossible d’annuler"; }
+    setTimeout(fermer, 1200);
+  });
+};
+// ----- Geste retour (appli installée sur iPhone) : glisser depuis le bord gauche, comme dans toutes les applis -----
+(() => {
+  const app = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (!app || !("ontouchstart" in window)) return;
+  const page = document.getElementById("contenu");
+  const premiere = location.pathname === "/" && history.length <= 1;
+  let x0 = 0, y0 = 0, dx = 0, suivi = false, decide = null, t0 = 0;
+  addEventListener("touchstart", (e) => {
+    const t = e.touches[0];
+    if (premiere || t.clientX > 22 || document.querySelector("dialog[open]") || e.target.closest(".nav-zima, .nav-pilule, .barre-onglets")) return;
+    suivi = true; decide = null; x0 = t.clientX; y0 = t.clientY; dx = 0; t0 = performance.now(); page.style.transition = "none";
+  }, { passive: true });
+  addEventListener("touchmove", (e) => {
+    if (!suivi) return; const t = e.touches[0];
+    if (decide === null && (Math.abs(t.clientX - x0) > 6 || Math.abs(t.clientY - y0) > 6)) decide = t.clientX - x0 > Math.abs(t.clientY - y0);
+    if (!decide) { suivi = decide === null; return; }
+    e.preventDefault(); dx = Math.max(0, t.clientX - x0);
+    page.style.transform = `translateX(${dx}px)`; document.documentElement.classList.add("geste-retour");
+    document.documentElement.style.setProperty("--retour", Math.min(dx / innerWidth, 1));
+  }, { passive: false });
+  addEventListener("touchend", () => {
+    if (!suivi) return; suivi = false; page.style.transition = "transform .3s cubic-bezier(.2,.8,.2,1)";
+    const vite = dx / Math.max(performance.now() - t0, 1) > 0.5;
+    if (decide && (dx > innerWidth * 0.33 || (vite && dx > 40))) {
+      page.style.transform = `translateX(${innerWidth}px)`;
+      sessionStorage.setItem("transition-retour", "1");
+      setTimeout(() => { if (history.length > 1) history.back(); else location.href = "/"; }, 180);
+    } else { page.style.transform = ""; setTimeout(() => document.documentElement.classList.remove("geste-retour"), 300); }
+  });
+})();
 // ----- Navigation au choix (Réglages → Apparence) : ZimaOS, pilule qui glisse, barre du haut en verre -----
 (() => {
   const petit = () => matchMedia("(max-width: 900px)").matches;

@@ -7,7 +7,7 @@
     <h1>Notifications</h1>
     <p class="sous">Comportements suspects repérés chaque minute dans les journaux de vos sites</p>
   </div>
-  {% if voir == "nouvelles" and lignes %}<form class="inline" method="post" action="/alertes/tout-ignorer"><button class="discret" type="submit">{{ icone("ok") }}Tout marquer comme lu</button></form>{% endif %}
+  {% if voir == "nouvelles" and lignes %}<form class="inline" method="post" action="/alertes/tout-ignorer" data-tout-lu><button class="discret" type="submit">{{ icone("ok") }}Tout marquer comme lu</button></form>{% endif %}
 </div>
 
 <nav class="filtres-pilules" aria-label="Filtrer les alertes">
@@ -26,7 +26,7 @@
     <h2 class="fil-titre">{{ jour }} <span>{{ items|length }}</span></h2>
     <ul class="fil-liste">
     {% for a in items %}{% set g = GRAVITE.get(a.type, "faible") %}{% set bloquee = a.statut == "bloquee" or a.ip in bloquees %}
-      <li class="notif {{ g }} {{ 'lue' if a.statut != 'nouvelle' else '' }}">
+      <li class="notif {{ g }} {{ 'lue' if a.statut != 'nouvelle' else '' }}" data-id="{{ a.id }}" data-ip="{{ a.ip }}" data-statut="{{ a.statut }}" data-bloquable="{{ 0 if bloquee else 1 }}">
         <span class="notif-ico {{ 'p-rouge' if g == 'elevee' else ('p-orange' if g == 'moyenne' else 'p-cyan') }}" aria-hidden="true">{{ icone("attention" if g != "faible" else "alertes") }}</span>
         <div class="notif-corps">
           <div class="notif-haut">
@@ -66,5 +66,58 @@
 </section>
 {% endblock %}
 {% block script %}<script>
-document.querySelectorAll(".notif form").forEach(f => f.addEventListener("submit", () => { const b = f.querySelector("button"); b.setAttribute("aria-busy", "true"); b.disabled = true; }));
+// Actions rapides : boutons et gestes (glisser à droite = lu, à gauche = bloquer 7 jours), toujours avec « Annuler ».
+(() => {
+  const post = async (url, corps) => { const r = await fetch(url, { method: "POST", headers: corps ? { "Content-Type": "application/json" } : {}, body: corps ? JSON.stringify(corps) : null });
+    const d = await r.json().catch(() => ({})); if (!r.ok || !d.ok) throw new Error(d.erreur || "refusé"); return d; };
+  const retirer = (li) => { li.style.height = li.offsetHeight + "px"; li.classList.add("notif-part"); requestAnimationFrame(() => { li.style.height = "0px"; }); };
+  const remettre = (li) => { li.classList.remove("notif-part", "glisse-lu", "glisse-bloque", "au-seuil"); li.style.height = ""; li.style.transform = ""; li.style.removeProperty("--dx"); li.querySelector(".notif-face")?.style.removeProperty("transform"); };
+  const lu = async (li) => {
+    retirer(li);
+    try { const d = await post(`/api/ui/alertes/${li.dataset.id}/lu`);
+      toast("Alerte marquée comme lue", async () => { await post("/api/ui/alertes/restaurer", { ids: [+li.dataset.id], statut: d.ancien }); remettre(li); });
+    } catch (e) { remettre(li); toast("Impossible : " + e.message); }
+  };
+  const bloquer = async (li) => {
+    // les autres alertes en attente de la même adresse partent avec elle (le serveur les classe « bloquées »)
+    const memes = [...document.querySelectorAll(`.notif[data-ip="${li.dataset.ip}"][data-statut="nouvelle"]`)].filter((x) => x !== li);
+    retirer(li); memes.forEach(retirer);
+    try { const d = await post(`/api/ui/alertes/${li.dataset.id}/bloquer`);
+      toast(`${d.ip} bloquée 7 jours`, async () => { await post("/api/ui/annuler-blocage", { entree: d.entree, alertes: d.alertes }); [li, ...memes].forEach(remettre); });
+    } catch (e) { [li, ...memes].forEach(remettre); toast("Blocage refusé : " + e.message); }
+  };
+  document.querySelectorAll(".notif").forEach((li) => {
+    li.querySelector('form[action^="/bloquer"]')?.addEventListener("submit", (e) => { e.preventDefault(); bloquer(li); });
+    li.querySelector('form[action$="/ignorer"]')?.addEventListener("submit", (e) => { e.preventDefault(); lu(li); });
+    // Gestes au doigt
+    if (!matchMedia("(pointer: coarse)").matches) return;
+    let x0 = 0, y0 = 0, dx = 0, actif = false, horizontal = null;
+    const face = li;
+    li.addEventListener("touchstart", (e) => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; actif = true; horizontal = null; li.style.transition = "none"; }, { passive: true });
+    li.addEventListener("touchmove", (e) => {
+      if (!actif) return; const t = e.touches[0]; const ddx = t.clientX - x0, ddy = t.clientY - y0;
+      if (horizontal === null && (Math.abs(ddx) > 8 || Math.abs(ddy) > 8)) horizontal = Math.abs(ddx) > Math.abs(ddy);
+      if (!horizontal) return;
+      e.preventDefault();
+      dx = ddx < 0 && li.dataset.bloquable !== "1" ? ddx / 4 : (ddx > 0 && li.dataset.statut !== "nouvelle" ? ddx / 4 : ddx);
+      face.style.transform = `translateX(${dx}px)`; li.style.setProperty("--dx", dx + "px");
+      li.classList.toggle("glisse-lu", dx > 0); li.classList.toggle("glisse-bloque", dx < 0);
+      li.classList.toggle("au-seuil", Math.abs(dx) > 110);
+    }, { passive: false });
+    li.addEventListener("touchend", () => {
+      if (!actif) return; actif = false; li.style.transition = "";
+      if (horizontal && dx > 110 && li.dataset.statut === "nouvelle") { face.style.transform = "translateX(110%)"; lu(li); }
+      else if (horizontal && dx < -110 && li.dataset.bloquable === "1") { face.style.transform = "translateX(-110%)"; bloquer(li); }
+      else { face.style.transform = ""; li.classList.remove("glisse-lu", "glisse-bloque", "au-seuil"); }
+    });
+  });
+  document.querySelector("form[data-tout-lu]")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const lis = [...document.querySelectorAll(".notif[data-statut='nouvelle']")];
+    try { const d = await post("/api/ui/alertes/tout-lu"); lis.forEach(retirer);
+      toast(`${d.ids.length} alerte${d.ids.length > 1 ? "s" : ""} marquée${d.ids.length > 1 ? "s" : ""} comme lue${d.ids.length > 1 ? "s" : ""}`,
+        async () => { await post("/api/ui/alertes/restaurer", { ids: d.ids, statut: "nouvelle" }); lis.forEach(remettre); });
+    } catch (err) { toast("Impossible : " + err.message); }
+  });
+})();
 </script>{% endblock %}

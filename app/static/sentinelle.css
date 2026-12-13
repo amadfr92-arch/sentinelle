@@ -1753,3 +1753,35 @@ button:not(.nav-zima > button):not(.nav-pilule > button):not(:disabled):active {
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   :is(.rond, button, a):active { transform: none !important; }
 }
+
+/* 37. Bandeau « Annuler », gestes sur les alertes, geste retour */
+.toast { position: fixed; z-index: 90; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translate(-50%, 140%); display: flex; align-items: center; gap: 14px;
+  max-width: calc(100vw - 28px); padding: 12px 12px 12px 18px; border-radius: 16px; background: rgba(17,17,20,.92); color: #fff; font: 600 .9rem var(--police);
+  box-shadow: 0 14px 34px rgba(0,0,0,.3); transition: transform .35s cubic-bezier(.3,1.3,.45,1), opacity .25s; opacity: 0; }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .toast { background: rgba(17,17,20,.78); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); } }
+.toast.visible { transform: translate(-50%, 0); opacity: 1; }
+.toast button { background: none !important; border: 0; box-shadow: none !important; color: #7dd3fc !important; font: 700 .9rem var(--police); padding: 6px 8px; cursor: pointer; }
+[data-theme="sombre"] .toast { background: rgba(250,250,252,.92); color: #111; } [data-theme="sombre"] .toast button { color: #2563eb !important; }
+@media (max-width: 900px) { .toast { bottom: calc(108px + env(safe-area-inset-bottom)); } html[data-nav-tel="verre"] .toast { bottom: calc(24px + env(safe-area-inset-bottom)); } }
+
+.notif { touch-action: pan-y; transition: transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .2s; }
+.notif.glisse-lu::before, .notif.glisse-bloque::before { position: absolute; top: 0; bottom: 0; border-radius: 20px; display: flex; align-items: center; overflow: hidden; white-space: nowrap;
+  color: #fff; font: 700 .92rem var(--police); transition: background .15s; }
+.notif.glisse-lu::before { content: "✓  Lu"; left: calc(-1 * var(--dx, 0px)); width: var(--dx, 0px); padding-left: 20px; background: #22a55a; }
+.notif.glisse-bloque::before { content: "Bloquer 7 jours"; right: var(--dx, 0px); width: calc(-1 * var(--dx, 0px)); justify-content: flex-end; padding-right: 20px; background: #e5484d; }
+.notif.au-seuil.glisse-lu::before { background: #15803d; } .notif.au-seuil.glisse-bloque::before { background: #b91c1c; }
+.notif-part { overflow: hidden; opacity: 0; padding-top: 0 !important; padding-bottom: 0 !important; margin: 0 !important; border-width: 0 !important;
+  transition: height .32s ease .1s, opacity .2s, padding .32s ease .1s, transform .25s !important; }
+
+/* Geste retour : la page suit le doigt, une ombre et un fond assombri apparaissent à gauche */
+html.geste-retour #contenu { box-shadow: -18px 0 40px rgba(0,0,0,.18); will-change: transform; }
+html.geste-retour .fond-ecran::after { opacity: calc(1 - var(--retour, 0) * .6); }
+html.vt-retour::view-transition-old(root) { animation: vt-retour-sortie 220ms ease-in both; }
+html.vt-retour::view-transition-new(root) { animation: vt-retour-entree 320ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes vt-retour-sortie { to { opacity: 0; transform: translateX(30%); } }
+@keyframes vt-retour-entree { from { opacity: .6; transform: translateX(-18%); } }
+@media (prefers-reduced-motion: reduce) { .toast, .notif, .notif-part { transition: none !important; } }
+.fil { overflow-x: clip; }
+.toast { width: min(440px, calc(100vw - 28px)); justify-content: space-between; }
+.toast span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) { html[data-nav-tel="classique"] .toast { bottom: calc(142px + env(safe-area-inset-bottom)); } }

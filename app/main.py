@@ -1023,6 +1023,66 @@ def tout_ignorer():
     return RedirectResponse("/alertes", status_code=303)
 
 
+# ---------- Actions rapides des alertes (gestes du téléphone et bandeau « Annuler ») : réponses JSON ----------
+
+@app.post("/api/ui/alertes/{alerte}/lu")
+def ui_alerte_lue(alerte: int):
+    with db.connexion() as c:
+        l = c.execute("SELECT statut FROM alertes WHERE id = ?", (alerte,)).fetchone()
+        if not l:
+            return JSONResponse({"ok": False}, status_code=404)
+        c.execute("UPDATE alertes SET statut = 'ignoree' WHERE id = ?", (alerte,))
+    return {"ok": True, "ancien": l["statut"]}
+
+
+@app.post("/api/ui/alertes/restaurer")
+async def ui_alertes_restaurer(request: Request):
+    """Annuler : remet des alertes dans l'état donné ({"ids": [...], "statut": "nouvelle"})."""
+    corps = await request.json()
+    statut = corps.get("statut") if corps.get("statut") in ("nouvelle", "ignoree", "bloquee") else "nouvelle"
+    ids = [int(i) for i in corps.get("ids") or [] if str(i).isdigit()][:2000]
+    with db.connexion() as c:
+        c.executemany("UPDATE alertes SET statut = ? WHERE id = ?", [(statut, i) for i in ids])
+    return {"ok": True, "n": len(ids)}
+
+
+@app.post("/api/ui/alertes/tout-lu")
+def ui_tout_lu():
+    with db.connexion() as c:
+        ids = [l[0] for l in c.execute("SELECT id FROM alertes WHERE statut = 'nouvelle'")]
+        c.execute("UPDATE alertes SET statut = 'ignoree' WHERE statut = 'nouvelle'")
+    return {"ok": True, "ids": ids}
+
+
+@app.post("/api/ui/alertes/{alerte}/bloquer")
+def ui_alerte_bloquer(alerte: int):
+    """Bloque l'adresse de l'alerte 7 jours ; renvoie de quoi annuler (entrée de liste noire, alertes changées)."""
+    with db.connexion() as c:
+        a = c.execute("SELECT ip, type, detail FROM alertes WHERE id = ?", (alerte,)).fetchone()
+        if not a:
+            return JSONResponse({"ok": False}, status_code=404)
+        avant = [l[0] for l in c.execute("SELECT id FROM alertes WHERE ip = ? AND statut = 'nouvelle'", (a["ip"],))]
+    try:
+        entree = listes.bloquer(a["ip"], R, None, 7 * 86400, f"{detection.REGLES.get(a['type'], a['type'])} : {a['detail']}"[:300])
+    except listes.Refus as e:
+        return JSONResponse({"ok": False, "erreur": str(e)}, status_code=400)
+    with db.connexion() as c:
+        c.execute("UPDATE alertes SET statut = 'bloquee' WHERE id = ?", (alerte,))
+    return {"ok": True, "ip": a["ip"], "entree": entree, "alertes": sorted(set(avant) | {alerte})}
+
+
+@app.post("/api/ui/annuler-blocage")
+async def ui_annuler_blocage(request: Request):
+    corps = await request.json()
+    entree = int(corps.get("entree") or 0)
+    ids = [int(i) for i in corps.get("alertes") or [] if str(i).isdigit()][:2000]
+    if entree:
+        listes.debloquer(entree)
+    with db.connexion() as c:
+        c.executemany("UPDATE alertes SET statut = 'nouvelle' WHERE id = ? AND statut = 'bloquee'", [(i,) for i in ids])
+    return {"ok": True}
+
+
 @app.post("/alertes/automatique")
 async def automatique(request: Request):
     donnees = await request.form()
