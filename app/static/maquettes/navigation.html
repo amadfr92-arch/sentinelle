@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">
+<title>Sentinelle · trois barres de navigation en verre</title>
+<style>
+@font-face { font-family: "Urbanist"; src: url("../polices/urbanist-600.woff2") format("woff2"); font-weight: 600 800; }
+@font-face { font-family: "Urbanist"; src: url("../polices/urbanist-500.woff2") format("woff2"); font-weight: 400 500; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Urbanist, system-ui, sans-serif; background: #0b0d12; color: #f3f4f6; -webkit-tap-highlight-color: transparent; }
+main { max-width: 1060px; margin: 0 auto; padding: 32px 16px 80px; }
+h1 { font-size: 2rem; margin: 0 0 6px; letter-spacing: -.02em; } h2 { font-size: 1.25rem; margin: 0 0 4px; }
+.intro, .note { color: #a1a8b5; font-weight: 500; line-height: 1.5; } .intro { max-width: 680px; margin: 0 0 28px; } .note { margin: 6px 0 14px; font-size: .92rem; }
+section { margin-bottom: 44px; }
+.scene { position: relative; border-radius: 28px; overflow: hidden; min-height: 330px; display: flex; align-items: flex-end; justify-content: center; padding: 26px 16px; }
+/* Fond de démonstration : couleurs vives + faux contenu, pour voir le verre travailler */
+.fond-1 { background: radial-gradient(60% 70% at 15% 20%, #3dd672, transparent 60%), radial-gradient(60% 70% at 85% 30%, #7c3aed, transparent 60%), radial-gradient(70% 70% at 50% 100%, #2563eb, transparent 60%), #10131c; }
+.fond-2 { background: radial-gradient(70% 80% at 20% 30%, #a3367a, transparent 60%), radial-gradient(70% 80% at 80% 60%, #c2410c, transparent 60%), #2a1030; align-items: center; }
+.fond-3 { align-items: flex-start; background: #111; }
+.fond-3::before { content: ""; position: absolute; inset: 0; background:
+  radial-gradient(120% 60% at 70% 120%, rgba(255,255,255,.16), transparent 60%),
+  repeating-radial-gradient(circle at 80% 90%, rgba(255,255,255,.08) 0 2px, transparent 2px 46px),
+  linear-gradient(160deg, #2b2b2e, #0d0d0f 60%); }
+.faux { position: absolute; inset: 20px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; align-content: start; pointer-events: none; }
+.faux i { height: 86px; border-radius: 20px; background: rgba(255,255,255,.12); }
+.faux i:nth-child(1) { background: linear-gradient(#5fd88a, #178a45); } .faux i:nth-child(2) { background: linear-gradient(#5b8cff, #2c3aa8); }
+.faux b { grid-column: span 2; font-size: 1.6rem; color: rgba(255,255,255,.9); }
+.ico { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ========== 1. Barre iPhone façon ZimaOS : icônes seules, loupe de verre qui déforme ========== */
+.zima { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(5, 1fr); width: min(400px, 100%); height: 74px; padding: 0 8px; border-radius: 999px;
+  background: rgba(30,30,34,.55); -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(255,255,255,.12), 0 18px 40px rgba(0,0,0,.4); touch-action: none; user-select: none; -webkit-user-select: none; }
+.zima > button { position: relative; z-index: 1; display: grid; place-items: center; background: none; border: 0; color: #f5f5f7; padding: 0; cursor: pointer; }
+.zima .actif-fond { position: absolute; top: 9px; bottom: 9px; left: 8px; width: calc((100% - 16px) / 5); border-radius: 999px; background: rgba(0,0,0,.42); transition: transform .45s cubic-bezier(.3,1.35,.45,1); }
+.zima .point-vert { position: absolute; top: 20px; right: calc(50% - 18px); width: 9px; height: 9px; border-radius: 50%; background: #3dd672; }
+.lentille { position: absolute; z-index: 3; top: -12px; bottom: -12px; left: 0; width: 112px; border-radius: 999px; overflow: hidden; pointer-events: none; opacity: 0; scale: .6;
+  transition: opacity .15s, scale .35s cubic-bezier(.3,1.6,.5,1); will-change: transform;
+  background: rgba(255,255,255,.05);
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55), inset 4px 5px 10px rgba(255,255,255,.35), inset -6px -6px 12px rgba(120,190,255,.45),
+    inset 7px -5px 14px rgba(255,120,210,.35), inset -8px 6px 14px rgba(255,230,120,.3), 0 12px 28px rgba(0,0,0,.45); }
+.lentille .copie { position: absolute; top: 12px; left: 0; height: 74px; display: grid; grid-template-columns: repeat(5, 1fr); padding: 0 8px; color: #fff; filter: url(#refraction); transform-origin: 0 50%; }
+.lentille .copie span { display: grid; place-items: center; }
+.zima.glisse .lentille { opacity: 1; scale: 1; }
+
+/* ========== 2. Pilule qui glisse (Liquid Glass Navbar) ========== */
+.pilule { position: relative; z-index: 2; display: flex; gap: 2px; padding: 6px; border-radius: 999px;
+  background: rgba(255,255,255,.12); -webkit-backdrop-filter: blur(16px) saturate(180%); backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(0,0,0,.15), inset 0 0 0 1px rgba(255,255,255,.18), 0 14px 34px rgba(0,0,0,.3); }
+.pilule button { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: rgba(255,255,255,.78); font: 700 .95rem Urbanist, sans-serif; cursor: pointer; transition: color .25s; }
+.pilule button .ico { width: 20px; height: 20px; }
+.pilule button.actif { color: #fff; }
+.pilule .sep { width: 1px; margin: 10px 4px; background: rgba(255,255,255,.25); }
+.pilule .glisseur { position: absolute; z-index: 0; top: 6px; bottom: 6px; left: 0; border-radius: 999px; background: rgba(255,255,255,.2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 2px rgba(0,0,0,.18), 0 6px 16px rgba(0,0,0,.25);
+  transition: transform .55s cubic-bezier(.3,1.4,.45,1), width .55s cubic-bezier(.3,1.4,.45,1); }
+.fond-2.clair { background: radial-gradient(70% 80% at 20% 30%, #f9a8d4, transparent 60%), radial-gradient(70% 80% at 80% 60%, #fdba74, transparent 60%), #fdf2f8; }
+.fond-2.clair .pilule { background: rgba(255,255,255,.5); } .fond-2.clair .pilule button { color: rgba(17,17,17,.65); } .fond-2.clair .pilule button.actif { color: #111; }
+.fond-2.clair .pilule .glisseur { background: rgba(255,255,255,.85); }
+
+/* ========== 3. Barre du haut pour ordinateur (Glassy Navbar) ========== */
+.haut { position: relative; z-index: 2; width: 100%; display: flex; align-items: center; gap: 6px; height: 56px; padding: 0 10px 0 16px; border-radius: 16px;
+  background: rgba(20,20,22,.6); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 1px rgba(255,255,255,.08), 0 16px 40px rgba(0,0,0,.45); }
+.haut .marque { display: flex; align-items: center; gap: 8px; font-weight: 800; margin-right: 14px; } .haut .marque img { width: 26px; height: 26px; border-radius: 7px; }
+.haut nav { position: relative; display: flex; gap: 2px; flex: 1; }
+.haut nav > div { position: relative; }
+.haut nav a { display: flex; align-items: center; gap: 4px; height: 38px; padding: 0 12px; color: rgba(255,255,255,.72); text-decoration: none; font-weight: 600; font-size: .92rem; border-radius: 10px; transition: color .2s, background .2s; }
+.haut nav a:hover, .haut nav a.actif { color: #fff; }
+.haut nav a .chevron { width: 12px; height: 12px; stroke-width: 2.4; opacity: .6; transition: transform .25s; }
+.haut nav > div:hover .chevron { transform: rotate(180deg); }
+.haut .souligne { position: absolute; bottom: 4px; left: 0; height: 2px; border-radius: 2px; background: #fff; transition: transform .35s cubic-bezier(.3,1.3,.45,1), width .35s cubic-bezier(.3,1.3,.45,1), opacity .2s; }
+.deroulant { position: absolute; top: calc(100% + 10px); left: 0; min-width: 220px; padding: 8px; border-radius: 16px; opacity: 0; visibility: hidden; transform: translateY(-6px) scale(.98); transition: .2s;
+  background: rgba(24,24,28,.72); -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1), 0 20px 40px rgba(0,0,0,.5); }
+.haut nav > div:hover .deroulant { opacity: 1; visibility: visible; transform: none; }
+.deroulant a { height: auto !important; padding: 10px 12px !important; flex-direction: column; align-items: flex-start !important; gap: 2px !important; }
+.deroulant a:hover { background: rgba(255,255,255,.08); } .deroulant small { color: #9ca3af; font-weight: 500; font-size: .78rem; }
+.recherche { display: flex; align-items: center; gap: 8px; height: 38px; width: 38px; padding: 0 10px; border-radius: 12px; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); overflow: hidden; cursor: text; transition: width .4s cubic-bezier(.3,1.2,.45,1), background .2s; }
+.recherche .ico { width: 18px; height: 18px; flex: none; } .recherche input { flex: 1; min-width: 0; border: 0; background: none; color: #fff; font: 500 .9rem Urbanist, sans-serif; outline: none; opacity: 0; transition: opacity .2s; }
+.recherche kbd { font: 600 .66rem Urbanist; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,.1); color: #9ca3af; opacity: 0; }
+.recherche.ouverte { width: 260px; background: rgba(255,255,255,.1); } .recherche.ouverte input, .recherche.ouverte kbd { opacity: 1; }
+.bouton-alerte { height: 38px; padding: 0 14px; border-radius: 12px; border: 0; background: #fff; color: #111; font: 700 .88rem Urbanist; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.bouton-alerte b { background: #ef4444; color: #fff; border-radius: 999px; padding: 1px 7px; font-size: .72rem; }
+.fond-3 .titre-page { position: absolute; left: 32px; bottom: 30px; font-size: 2.4rem; font-weight: 800; letter-spacing: -.03em; color: rgba(255,255,255,.92); }
+@media (max-width: 760px) { .haut nav a .lib { display: none; } .recherche.ouverte { width: 150px; } .haut .marque span { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- Réfraction imitée : une carte de déplacement pousse les bords de l'image vers l'extérieur, comme une lentille bombée. -->
+  <filter id="refraction" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+    <feImage x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="carte"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='r'%3E%3Cstop offset='0' stop-color='%23f00'/%3E%3Cstop offset='1' stop-color='%23000'/%3E%3C/linearGradient%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%230f0'/%3E%3Cstop offset='1' stop-color='%23000'/%3E%3C/linearGradient%3E%3CradialGradient id='m'%3E%3Cstop offset='.45' stop-color='%23808080'/%3E%3Cstop offset='1' stop-color='%23808080' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='100' height='100' fill='url(%23r)'/%3E%3Crect width='100' height='100' fill='url(%23g)' style='mix-blend-mode:screen'/%3E%3Crect width='100' height='100' fill='url(%23m)'/%3E%3C/svg%3E"/>
+    <feDisplacementMap in="SourceGraphic" in2="carte" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<main>
+<h1>Trois barres de navigation en verre</h1>
+<p class="intro">Inspirées de ZimaOS et des deux vidéos que tu m’as envoyées. Essaie-les au doigt (iPhone) et à la souris (ordinateur), puis dis-moi laquelle tu veux pour Sentinelle, ou un mélange.</p>
+
+<section>
+  <h2>1 · Façon ZimaOS (iPhone)</h2>
+  <p class="note">Icônes seules. Pose le doigt et glisse : la loupe de verre grossit et <b>déforme</b> les icônes sur ses bords, avec un liseré irisé. Lâche pour changer d’onglet.</p>
+  <div class="scene fond-1">
+    <div class="faux" aria-hidden="true"><b>Bonjour, Roger</b><i></i><i></i><i></i><i></i></div>
+    <div class="zima" id="zima" role="tablist" aria-label="Navigation">
+      <span class="actif-fond" aria-hidden="true"></span>
+      <button role="tab" aria-label="Accueil"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="9" rx="2.5"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="2.5"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="2.5"/><rect x="3" y="15" width="7.5" height="6" rx="2.5"/></svg></button>
+      <button role="tab" aria-label="Serveur"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></svg></button>
+      <button role="tab" aria-label="Sites"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l8 3.5v5.5c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6.5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><i class="point-vert"></i></button>
+      <button role="tab" aria-label="Alertes"><svg class="ico" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button>
+      <button role="tab" aria-label="Menu"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <span class="lentille" aria-hidden="true"><span class="copie"></span></span>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>2 · Pilule qui glisse (Liquid Glass)</h2>
+  <p class="note">La bulle de verre glisse d’un onglet à l’autre avec un ressort. Le bouton lune bascule le thème clair / sombre.</p>
+  <div class="scene fond-2" id="scene2">
+    <div class="pilule" id="pilule">
+      <span class="glisseur" aria-hidden="true"></span>
+      <button class="actif"><svg class="ico" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</button>
+      <button><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/></svg>Serveur</button>
+      <button><svg class="ico" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Journal</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button id="lune" aria-label="Changer de thème" style="padding:0 12px"><svg class="ico" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>3 · Barre du haut pour ordinateur (Glassy Navbar)</h2>
+  <p class="note">Un trait blanc suit la souris sous le menu, des menus déroulants en verre, et la loupe s’ouvre en champ de recherche (touche « / » pour l’ouvrir, Échap pour la fermer).</p>
+  <div class="scene fond-3">
+    <div class="haut">
+      <div class="marque"><img src="../marque/icone.svg" alt=""><span>Sentinelle</span></div>
+      <nav id="nav3">
+        <div><a href="#" class="actif"><span class="lib">Vue d’ensemble</span><span class="lib" style="display:none"></span></a></div>
+        <div><a href="#"><span class="lib">Sites</span><svg class="ico chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></a>
+          <div class="deroulant"><a href="#">Komentrip<small>en ligne · 6 ms</small></a><a href="#">Portfolio<small>en ligne · 57 ms</small></a><a href="#">Rayane Fernandez<small>en ligne · 45 ms</small></a></div></div>
+        <div><a href="#"><span class="lib">Serveur</span><svg class="ico chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></a>
+          <div class="deroulant"><a href="#">Historique<small>processeur, mémoire, température</small></a><a href="#">Disques<small>santé SMART, courbes</small></a><a href="#">Sauvegardes<small>tâches Proxmox</small></a></div></div>
+        <div><a href="#"><span class="lib">Journal</span></a></div>
+        <div><a href="#"><span class="lib">Carte</span></a></div>
+        <span class="souligne" aria-hidden="true"></span>
+      </nav>
+      <label class="recherche" id="recherche3"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><input placeholder="Rechercher…" aria-label="Rechercher"><kbd>Échap</kbd></label>
+      <button class="bouton-alerte">Alertes <b>41</b></button>
+    </div>
+    <div class="titre-page">Vue d’ensemble</div>
+  </div>
+</section>
+</main>
+<script>
+// ----- 1. ZimaOS : loupe qui suit le doigt et déforme une copie des icônes -----
+(() => {
+  const barre = document.getElementById("zima"), lent = barre.querySelector(".lentille"), copie = lent.querySelector(".copie");
+  const fond = barre.querySelector(".actif-fond"), btns = [...barre.querySelectorAll(":scope > button")];
+  copie.innerHTML = btns.map((b) => `<span>${b.querySelector("svg").outerHTML}</span>`).join("");
+  let actif = 0, suivi = null, geo, vise = 0, pos = 0, boucle = 0;
+  const placerFond = () => { fond.style.transform = `translateX(${actif * (barre.clientWidth - 16) / 5}px)`; };
+  placerFond(); addEventListener("resize", placerFond);
+  const mesurer = () => { const r = barre.getBoundingClientRect(); geo = { g: r.left, l: r.width, w: lent.offsetWidth }; copie.style.width = r.width + "px"; };
+  const dessiner = () => {
+    const e = vise - pos; pos += e * 0.32;
+    const x = pos - geo.w / 2, etire = Math.min(Math.abs(e) / 240, .15);
+    lent.style.transform = `translate3d(${x}px,0,0) scale(${1 + etire},${1 - etire * .5})`;
+    // la copie est grossie (1,25) autour du centre de la loupe : on voit les icônes « à travers » le verre
+    copie.style.transform = `translateX(${-x}px) translateX(${pos}px) scale(1.25) translateX(${-pos}px)`;
+    boucle = (suivi !== null || Math.abs(e) > .3) ? requestAnimationFrame(dessiner) : 0;
+  };
+  const bouger = (cx) => { vise = Math.min(Math.max(cx - geo.g, geo.w / 2 - 10), geo.l - geo.w / 2 + 10); if (!boucle) boucle = requestAnimationFrame(dessiner); };
+  barre.addEventListener("pointerdown", (e) => { suivi = e.pointerId; barre.setPointerCapture(e.pointerId); mesurer(); bouger(e.clientX); pos = vise; barre.classList.add("glisse"); });
+  barre.addEventListener("pointermove", (e) => { if (e.pointerId === suivi) bouger(e.clientX); });
+  const finir = () => { if (suivi === null) return; suivi = null; barre.classList.remove("glisse");
+    actif = Math.min(4, Math.max(0, Math.floor((vise) / (geo.l / 5)))); placerFond(); };
+  barre.addEventListener("pointerup", finir); barre.addEventListener("pointercancel", finir);
+})();
+// ----- 2. Pilule qui glisse -----
+(() => {
+  const p = document.getElementById("pilule"), g = p.querySelector(".glisseur"), btns = [...p.querySelectorAll("button:not(#lune)")];
+  const placer = (b) => { g.style.width = b.offsetWidth + "px"; g.style.transform = `translateX(${b.offsetLeft}px)`; };
+  btns.forEach((b) => b.addEventListener("click", () => { btns.forEach((x) => x.classList.toggle("actif", x === b)); placer(b); }));
+  requestAnimationFrame(() => placer(btns[0])); addEventListener("resize", () => placer(p.querySelector("button.actif")));
+  document.getElementById("lune").addEventListener("click", () => document.getElementById("scene2").classList.toggle("clair"));
+})();
+// ----- 3. Barre du haut : trait qui suit la souris, recherche qui s'ouvre -----
+(() => {
+  const nav = document.getElementById("nav3"), trait = nav.querySelector(".souligne"), liens = [...nav.querySelectorAll(":scope > div > a")];
+  const actif = () => nav.querySelector("a.actif");
+  const sur = (a) => { trait.style.width = (a.offsetWidth - 24) + "px"; trait.style.transform = `translateX(${a.parentElement.offsetLeft + 12}px)`; };
+  liens.forEach((a) => { a.addEventListener("mouseenter", () => sur(a)); a.addEventListener("click", (e) => { e.preventDefault(); liens.forEach((x) => x.classList.toggle("actif", x === a)); sur(a); document.querySelector(".titre-page").textContent = a.textContent.trim(); }); });
+  nav.addEventListener("mouseleave", () => sur(actif())); requestAnimationFrame(() => sur(actif()));
+  const r = document.getElementById("recherche3"), champ = r.querySelector("input");
+  const ouvrir = () => { r.classList.add("ouverte"); champ.focus(); }, fermer = () => { r.classList.remove("ouverte"); champ.value = ""; champ.blur(); };
+  r.addEventListener("click", ouvrir); champ.addEventListener("blur", () => { if (!champ.value) r.classList.remove("ouverte"); });
+  document.addEventListener("keydown", (e) => { if (e.key === "/" && document.activeElement !== champ) { e.preventDefault(); ouvrir(); } if (e.key === "Escape") fermer(); });
+})();
+</script>
+</body></html>
