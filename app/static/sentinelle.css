@@ -1722,3 +1722,34 @@ a.rech-item, a.rech-item:visited, .rech-txt b, a.reglage-ligne, a.reglage-ligne:
 .apercu-pilule { display: inline-flex; gap: 4px; padding: 5px; margin-top: 14px; border-radius: 999px; box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 1px rgba(255,255,255,.14), 0 10px 24px rgba(0,0,0,.2); }
 .apercu-pilule span { padding: 9px 14px; border-radius: 999px; color: rgba(255,255,255,.8); font: 700 .84rem var(--police); }
 .apercu-pilule .ap-bulle { background: rgba(255,255,255,.22); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.45); }
+
+/* 36. Transitions entre pages (View Transitions, Safari 18.2+ / Chrome 126+ ; sans effet ailleurs)
+   L'ancienne page s'estompe en reculant un peu, la nouvelle arrive en glissant vers le haut ; les barres restent fixes. */
+@view-transition { navigation: auto; }
+.barre-haut-t { view-transition-name: barre-haut; }
+.rail { view-transition-name: rail; }
+.barre-onglets { view-transition-name: onglets; }
+.nav-zima.z-tel { view-transition-name: zima-tel; } .nav-zima.z-ordi { view-transition-name: zima-ordi; }
+.nav-pilule.p-tel { view-transition-name: pilule-tel; } .nav-pilule.p-ordi { view-transition-name: pilule-ordi; }
+::view-transition-old(root) { animation: vt-sortie 200ms cubic-bezier(.4, 0, 1, 1) both; }
+::view-transition-new(root) { animation: vt-entree 380ms cubic-bezier(.2, .8, .2, 1) both; }
+::view-transition-group(barre-haut), ::view-transition-group(rail), ::view-transition-group(onglets),
+::view-transition-group(zima-tel), ::view-transition-group(zima-ordi), ::view-transition-group(pilule-tel), ::view-transition-group(pilule-ordi) { animation-duration: 260ms; }
+@keyframes vt-sortie { to { opacity: 0; transform: scale(.985); filter: blur(2px); } }
+@keyframes vt-entree { from { opacity: 0; transform: translateY(16px) scale(.995); } }
+
+/* Retour au toucher : ce qui se clique s'enfonce un peu sous le doigt (ou la souris). */
+.rond, .pilules-nav a, .rail a, .nav-verre > div > a, .deroulant-verre a, .bouton-noir, .pilule-blanche, .widget-lien, .lien-tete, .notif,
+.rech-item, .liste-plus a, .lien-ligne, .carte-lien, .classement-pays a, .segments a, .filtres-pilules a, .puces-filtres a,
+.reglages-sommaire a, .pilules-radio span, .choix-theme .apercu-theme, .pastille-pilule, button:not(.nav-zima > button):not(.nav-pilule > button) {
+  transition: transform .16s cubic-bezier(.3, 1.5, .5, 1), background-color .2s, color .2s, box-shadow .2s, opacity .2s;
+}
+:is(.rond, .pilules-nav a, .rail a, .nav-verre > div > a, .deroulant-verre a, .bouton-noir, .pilule-blanche, .lien-tete, .rech-item, .liste-plus a,
+  .lien-ligne, .classement-pays a, .segments a, .filtres-pilules a, .puces-filtres a, .reglages-sommaire a, .pilules-radio span, .choix-theme .apercu-theme, .pastille-pilule):active { transform: scale(.94); }
+:is(.widget-lien, .notif, .carte-lien):active { transform: scale(.98); }
+button:not(.nav-zima > button):not(.nav-pilule > button):not(:disabled):active { transform: scale(.95); }
+.nav-pilule > a:active, .nav-pilule > button:active { transform: scale(.92); }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  :is(.rond, button, a):active { transform: none !important; }
+}
