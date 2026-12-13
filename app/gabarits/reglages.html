@@ -30,6 +30,14 @@
       <div class="pilules-radio">{% for k, nom in navs.items() %}<label><input type="radio" name="{{ cle }}" value="{{ k }}" {% if apparence[cle] == k %}checked{% endif %}><span>{{ nom }}</span></label>{% endfor %}</div>
     </fieldset>
     {% endfor %}
+    <fieldset class="choix-groupe"><legend>Couleur de la pilule <small>(style « Pilule qui glisse »)</small></legend>
+      <div class="pastilles-pilule">{% for k, (nom, c1, c2) in pilules.items() %}
+        <label title="{{ nom }}"><input type="radio" name="pilule" value="{{ k }}" {% if apparence.pilule == k %}checked{% endif %}>
+          <span class="pastille-pilule" style="background: linear-gradient(115deg, {{ c1 or apparence.pilule_perso }}, {{ c2 or apparence.pilule_perso }})"></span><small>{{ nom }}</small></label>{% endfor %}
+        <label class="choix-perso" title="Choisir la couleur personnalisée">{{ icone("plus") }}<input type="color" name="pilule_perso" value="{{ apparence.pilule_perso }}" aria-label="Couleur personnalisée"></label>
+      </div>
+      <div class="apercu-pilule" aria-hidden="true"><span class="ap-bulle">Accueil</span><span>Serveur</span><span>Sites</span></div>
+    </fieldset>
     <p class="note" style="margin:-8px 0 16px">Aperçu des styles : <a href="/static/maquettes/navigation.html">page de démonstration</a>. « Actuelle » = barre avec les noms et le bouton vert (téléphone), pilules et menu à gauche (ordinateur).</p>
     <fieldset class="choix-groupe"><legend>Couleur d’accent <small>(thème sombre)</small></legend>
       <div class="pastilles-couleur">{% for k, c in accents.items() %}<label title="{{ k }}"><input type="radio" name="accent" value="{{ k }}" {% if apparence.accent == k %}checked{% endif %}><span style="background:{{ c }}"></span><b class="visuellement-cache">{{ k }}</b></label>{% endfor %}</div>
@@ -137,6 +145,18 @@
 </div></div>
 {% endblock %}
 {% block script %}<script>
+// Couleur de la pilule : l'aperçu change en direct ; choisir une couleur personnalisée sélectionne « Personnalisée ».
+(() => {
+  const ap = document.querySelector(".apercu-pilule"); if (!ap) return;
+  const radios = [...document.querySelectorAll('input[name="pilule"]')], perso = document.querySelector('input[name="pilule_perso"]');
+  const teintes = {{ pilules|tojson }};
+  const maj = () => { const k = (radios.find((r) => r.checked) || {}).value; const t = teintes[k] || [];
+    const c1 = t[1] || perso.value, c2 = t[2] || perso.value; ap.style.setProperty("--pilule-1", c1); ap.style.setProperty("--pilule-2", c2); };
+  radios.forEach((r) => r.addEventListener("change", maj));
+  perso.addEventListener("input", () => { const r = radios.find((x) => x.value === "perso"); r.checked = true;
+    r.nextElementSibling.style.background = perso.value; maj(); });
+  maj();
+})();
 // Notifications de l'iPhone : iOS ne les permet que dans l'application installée (écran d'accueil), après un appui sur « Activer ».
 (async () => {
   const bloc = document.getElementById("push-bloc"), etat = document.getElementById("push-etat");

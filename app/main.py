@@ -320,7 +320,7 @@ def page(request: Request, nom: str, **ctx) -> HTMLResponse:
     return gabarits.TemplateResponse(request, nom, {"nb_alertes": nb_alertes, "chemin": request.url.path, "now_ts": int(time.time()),
                                                     "maintenance": notifications.maintenance_jusqua(),
                                                     "apparence": interface.apparence(),
-                                                    "alerte_globale": alerte_globale, "nav_sites": surveilles, "navs": interface.NAVS, **ctx})
+                                                    "alerte_globale": alerte_globale, "nav_sites": surveilles, "navs": interface.NAVS, "pilules": interface.PILULES, **ctx})
 
 
 def retour(request: Request, defaut: str = "/") -> str:
@@ -578,8 +578,8 @@ def page_reglages(request: Request, ok: str = ""):
 
 @app.post("/reglages/apparence")
 def reglages_apparence(theme: str = Form(""), fond: str = Form(""), accent: str = Form(""), flou: str = Form(""),
-                       nav_tel: str = Form(""), nav_ordi: str = Form("")):
-    interface.enregistrer_apparence(fond, accent, flou, theme, nav_tel, nav_ordi)
+                       nav_tel: str = Form(""), nav_ordi: str = Form(""), pilule: str = Form(""), pilule_perso: str = Form("")):
+    interface.enregistrer_apparence(fond, accent, flou, theme, nav_tel, nav_ordi, pilule, pilule_perso)
     return RedirectResponse("/reglages?ok=apparence#apparence", status_code=303)
 
 

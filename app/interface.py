@@ -45,8 +45,14 @@ ACCENTS = {  # couleurs système d'Apple (mode sombre)
 }
 FLOUS = {"leger": 12, "normal": 26, "fort": 44}
 THEMES = {"auto": "Automatique", "clair": "Clair pastel", "sombre": "Sombre (Apple)"}
-APPARENCE_DEFAUT = {"theme": "clair", "fond": "aurore", "accent": "bleu", "flou": "normal", "image": "", "nav_tel": "classique", "nav_ordi": "classique"}
+APPARENCE_DEFAUT = {"theme": "clair", "fond": "aurore", "accent": "bleu", "flou": "normal", "image": "", "nav_tel": "classique", "nav_ordi": "classique", "pilule": "framboise", "pilule_perso": "#b0306f"}
 # Styles de navigation, choisis séparément pour le téléphone et l'ordinateur (Réglages → Apparence).
+# Teintes du verre de la « pilule qui glisse » : (nom, couleur de gauche, couleur de droite).
+PILULES = {
+    "framboise": ("Framboise", "#b0306f", "#c8442b"), "aurore": ("Aurore", "#d9467f", "#f08a1c"), "lavande": ("Lavande", "#7c5cf0", "#c056d6"),
+    "ocean": ("Océan", "#1f56e0", "#0e9bb5"), "menthe": ("Menthe", "#12a26a", "#2bb3a0"), "nuit": ("Nuit", "#1a1424", "#2a2140"),
+    "perso": ("Personnalisée", None, None),
+}
 NAVS = {"classique": "Actuelle", "zima": "ZimaOS", "pilule": "Pilule qui glisse", "verre": "Barre du haut en verre"}
 
 
@@ -104,6 +110,12 @@ def apparence() -> dict:
     for k in ("nav_tel", "nav_ordi"):
         if a.get(k) not in NAVS:
             a[k] = "classique"
+    if a.get("pilule") not in PILULES:
+        a["pilule"] = APPARENCE_DEFAUT["pilule"]
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(a.get("pilule_perso", ""))):
+        a["pilule_perso"] = APPARENCE_DEFAUT["pilule_perso"]
+    _, c1, c2 = PILULES[a["pilule"]]
+    a["pilule_c1"], a["pilule_c2"] = (c1, c2) if c1 else (a["pilule_perso"], a["pilule_perso"])
     if a["fond"] == "image" and not a.get("image"):
         a["fond"] = APPARENCE_DEFAUT["fond"]
     a["couleur"] = ACCENTS[a["accent"]]
@@ -111,8 +123,13 @@ def apparence() -> dict:
     return a
 
 
-def enregistrer_apparence(fond: str, accent: str, flou: str, theme: str = "", nav_tel: str = "", nav_ordi: str = "") -> dict:
+def enregistrer_apparence(fond: str, accent: str, flou: str, theme: str = "", nav_tel: str = "", nav_ordi: str = "",
+                          pilule: str = "", pilule_perso: str = "") -> dict:
     a = apparence()
+    if pilule in PILULES:
+        a["pilule"] = pilule
+    if re.fullmatch(r"#[0-9a-fA-F]{6}", pilule_perso or ""):
+        a["pilule_perso"] = pilule_perso.lower()
     if nav_tel in NAVS:
         a["nav_tel"] = nav_tel
     if nav_ordi in NAVS:

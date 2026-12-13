@@ -758,3 +758,15 @@ def test_navigation_au_choix(connecte):
     connecte.post("/reglages/apparence", data={"nav_tel": "nimporte"})
     assert interface.apparence()["nav_tel"] == "zima"  # valeur inconnue ignorée
     assert connecte.get("/static/carte-refraction.svg").status_code == 200
+
+
+def test_couleur_pilule(connecte):
+    from app import interface
+    connecte.post("/reglages/apparence", data={"pilule": "ocean"})
+    assert interface.apparence()["pilule_c1"] == "#1f56e0"
+    connecte.post("/reglages/apparence", data={"pilule": "perso", "pilule_perso": "#12AB34"})
+    a = interface.apparence()
+    assert a["pilule"] == "perso" and a["pilule_c1"] == "#12ab34" == a["pilule_c2"]
+    connecte.post("/reglages/apparence", data={"pilule_perso": "rouge;}"})  # refusé
+    assert interface.apparence()["pilule_perso"] == "#12ab34"
+    assert "--pilule-1: #12ab34" in connecte.get("/").text and "Couleur de la pilule" in connecte.get("/reglages").text
