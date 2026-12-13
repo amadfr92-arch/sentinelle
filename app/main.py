@@ -313,12 +313,14 @@ gabarits.env.globals["GRAVITE_NOM"] = {"elevee": "Élevée", "moyenne": "Moyenne
 def page(request: Request, nom: str, **ctx) -> HTMLResponse:
     with db.connexion() as c:
         nb_alertes = c.execute("SELECT COUNT(*) FROM alertes WHERE statut = 'nouvelle'").fetchone()[0]
-        ids = [l[0] for l in c.execute("SELECT id FROM sites WHERE url_controle IS NOT NULL")]
-    alerte_globale = any(disponibilite.etat(i)["statut"] == "panne" for i in ids)
+        surveilles = [dict(l) for l in c.execute("SELECT id, nom FROM sites WHERE url_controle IS NOT NULL ORDER BY nom")]
+    for s_ in surveilles:
+        s_["statut"] = disponibilite.etat(s_["id"])["statut"]
+    alerte_globale = any(s_["statut"] == "panne" for s_ in surveilles)
     return gabarits.TemplateResponse(request, nom, {"nb_alertes": nb_alertes, "chemin": request.url.path, "now_ts": int(time.time()),
                                                     "maintenance": notifications.maintenance_jusqua(),
                                                     "apparence": interface.apparence(),
-                                                    "alerte_globale": alerte_globale, **ctx})
+                                                    "alerte_globale": alerte_globale, "nav_sites": surveilles, "navs": interface.NAVS, **ctx})
 
 
 def retour(request: Request, defaut: str = "/") -> str:
@@ -575,8 +577,9 @@ def page_reglages(request: Request, ok: str = ""):
 
 
 @app.post("/reglages/apparence")
-def reglages_apparence(theme: str = Form(""), fond: str = Form(""), accent: str = Form(""), flou: str = Form("")):
-    interface.enregistrer_apparence(fond, accent, flou, theme)
+def reglages_apparence(theme: str = Form(""), fond: str = Form(""), accent: str = Form(""), flou: str = Form(""),
+                       nav_tel: str = Form(""), nav_ordi: str = Form("")):
+    interface.enregistrer_apparence(fond, accent, flou, theme, nav_tel, nav_ordi)
     return RedirectResponse("/reglages?ok=apparence#apparence", status_code=303)
 
 

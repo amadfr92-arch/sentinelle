@@ -746,3 +746,15 @@ def test_aucune_variable_ne_masque_un_module():
               for m in ast.walk(f) if isinstance(m, (ast.Assign, ast.AnnAssign))
               for c in (m.targets if isinstance(m, ast.Assign) else [m.target]) if isinstance(c, ast.Name) and c.id in modules]
     assert not [f for f in fautes if f[0] != "detail_site"], fautes
+
+
+def test_navigation_au_choix(connecte):
+    from app import interface
+    connecte.post("/reglages/apparence", data={"nav_tel": "zima", "nav_ordi": "verre"})
+    a = interface.apparence()
+    assert a["nav_tel"] == "zima" and a["nav_ordi"] == "verre"
+    r = connecte.get("/")
+    assert 'data-nav-tel="zima"' in r.text and 'data-nav-ordi="verre"' in r.text and "nav-zima z-tel" in r.text and "nav-verre" in r.text
+    connecte.post("/reglages/apparence", data={"nav_tel": "nimporte"})
+    assert interface.apparence()["nav_tel"] == "zima"  # valeur inconnue ignorée
+    assert connecte.get("/static/carte-refraction.svg").status_code == 200

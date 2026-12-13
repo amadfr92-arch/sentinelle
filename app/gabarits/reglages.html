@@ -25,6 +25,12 @@
         <label class="choix-theme t-{{ k }}"><input type="radio" name="theme" value="{{ k }}" {% if apparence.theme == k %}checked{% endif %}><span class="apercu-theme" aria-hidden="true"><i></i><i></i><i></i></span><span>{{ nom }}</span></label>
       {% endfor %}</div>
     </fieldset>
+    {% for cle, titre in [("nav_tel", "Navigation sur téléphone"), ("nav_ordi", "Navigation sur ordinateur")] %}
+    <fieldset class="choix-groupe"><legend>{{ titre }}</legend>
+      <div class="pilules-radio">{% for k, nom in navs.items() %}<label><input type="radio" name="{{ cle }}" value="{{ k }}" {% if apparence[cle] == k %}checked{% endif %}><span>{{ nom }}</span></label>{% endfor %}</div>
+    </fieldset>
+    {% endfor %}
+    <p class="note" style="margin:-8px 0 16px">Aperçu des styles : <a href="/static/maquettes/navigation.html">page de démonstration</a>. « Actuelle » = barre avec les noms et le bouton vert (téléphone), pilules et menu à gauche (ordinateur).</p>
     <fieldset class="choix-groupe"><legend>Couleur d’accent <small>(thème sombre)</small></legend>
       <div class="pastilles-couleur">{% for k, c in accents.items() %}<label title="{{ k }}"><input type="radio" name="accent" value="{{ k }}" {% if apparence.accent == k %}checked{% endif %}><span style="background:{{ c }}"></span><b class="visuellement-cache">{{ k }}</b></label>{% endfor %}</div>
     </fieldset>

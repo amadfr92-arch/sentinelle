@@ -45,7 +45,9 @@ ACCENTS = {  # couleurs système d'Apple (mode sombre)
 }
 FLOUS = {"leger": 12, "normal": 26, "fort": 44}
 THEMES = {"auto": "Automatique", "clair": "Clair pastel", "sombre": "Sombre (Apple)"}
-APPARENCE_DEFAUT = {"theme": "clair", "fond": "aurore", "accent": "bleu", "flou": "normal", "image": ""}
+APPARENCE_DEFAUT = {"theme": "clair", "fond": "aurore", "accent": "bleu", "flou": "normal", "image": "", "nav_tel": "classique", "nav_ordi": "classique"}
+# Styles de navigation, choisis séparément pour le téléphone et l'ordinateur (Réglages → Apparence).
+NAVS = {"classique": "Actuelle", "zima": "ZimaOS", "pilule": "Pilule qui glisse", "verre": "Barre du haut en verre"}
 
 
 def _defaut() -> list[dict]:
@@ -99,6 +101,9 @@ def apparence() -> dict:
         a["accent"] = APPARENCE_DEFAUT["accent"]
     if a["flou"] not in FLOUS:
         a["flou"] = APPARENCE_DEFAUT["flou"]
+    for k in ("nav_tel", "nav_ordi"):
+        if a.get(k) not in NAVS:
+            a[k] = "classique"
     if a["fond"] == "image" and not a.get("image"):
         a["fond"] = APPARENCE_DEFAUT["fond"]
     a["couleur"] = ACCENTS[a["accent"]]
@@ -106,8 +111,12 @@ def apparence() -> dict:
     return a
 
 
-def enregistrer_apparence(fond: str, accent: str, flou: str, theme: str = "") -> dict:
+def enregistrer_apparence(fond: str, accent: str, flou: str, theme: str = "", nav_tel: str = "", nav_ordi: str = "") -> dict:
     a = apparence()
+    if nav_tel in NAVS:
+        a["nav_tel"] = nav_tel
+    if nav_ordi in NAVS:
+        a["nav_ordi"] = nav_ordi
     if theme in THEMES:
         a["theme"] = theme
     if fond in FONDS or (fond == "image" and a.get("image")):

@@ -1,5 +1,5 @@
 {% from "_icones.html" import icone %}<!doctype html>
-<html lang="fr" data-theme="{{ (apparence.theme if apparence.theme != 'auto' else 'clair') if apparence is defined else 'clair' }}"{% if apparence is defined and apparence.theme == 'auto' %} data-theme-auto{% endif %} data-fond="{{ apparence.fond if apparence is defined else 'aurore' }}"{% if apparence is defined %} style="--accent: {{ apparence.couleur }}; --flou-px: {{ apparence.flou_px }}px;{% if apparence.image %} --image-fond: url('/fond/{{ apparence.image }}');{% endif %}"{% endif %}>
+<html lang="fr" data-theme="{{ (apparence.theme if apparence.theme != 'auto' else 'clair') if apparence is defined else 'clair' }}"{% if apparence is defined and apparence.theme == 'auto' %} data-theme-auto{% endif %} data-nav-tel="{{ apparence.nav_tel if apparence is defined else 'classique' }}" data-nav-ordi="{{ apparence.nav_ordi if apparence is defined else 'classique' }}" data-fond="{{ apparence.fond if apparence is defined else 'aurore' }}"{% if apparence is defined %} style="--accent: {{ apparence.couleur }}; --flou-px: {{ apparence.flou_px }}px;{% if apparence.image %} --image-fond: url('/fond/{{ apparence.image }}');{% endif %}"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -38,6 +38,19 @@
     <a href="{{ href }}" {{ actif(href) }}><span class="puce" aria-hidden="true"></span>{{ nom }}{% if href == "/alertes" and nb_alertes %} <b class="pastille-compte">{{ nb_alertes if nb_alertes < 100 else "99+" }}</b>{% endif %}</a>
     {% endfor %}
   </nav>
+  {# Barre du haut en verre (ordinateur) : trait qui suit la souris, menus déroulants. #}
+  <nav class="nav-verre" aria-label="Sections">
+    <div><a href="/" {{ actif("/") }}>Vue d’ensemble</a></div>
+    <div><a href="/sites" {{ actif("/sites") }}>Sites {{ icone("bas") }}</a>
+      <div class="deroulant-verre">{% for s_ in nav_sites or [] %}<a href="/site/{{ s_.id }}"><b><i class="pastille-etat e-{{ s_.statut }}"></i>{{ s_.nom }}</b><small>{{ {"ok": "en ligne", "panne": "en panne", "hoquet": "contrôle raté"}.get(s_.statut, "inconnu") }}</small></a>{% endfor %}<a href="/sites"><b>Tous les sites</b><small>disponibilité, certificats, ajout</small></a></div></div>
+    <div><a href="/serveur" {{ actif("/serveur") }}>Serveur {{ icone("bas") }}</a>
+      <div class="deroulant-verre"><a href="/serveur"><b>En direct</b><small>processeur, mémoire, machines</small></a><a href="/serveur#t-hist"><b>Historique</b><small>courbes 24 h et 7 jours</small></a><a href="/serveur#sauvegardes"><b>Sauvegardes</b><small>tâches Proxmox</small></a><a href="/serveur#t-maj"><b>Mises à jour</b><small>en attente sur chaque machine</small></a></div></div>
+    <div><a href="/journal" {{ actif("/journal") }}>Journal</a></div>
+    <div><a href="/carte" {{ actif("/carte") }}>Carte</a></div>
+    <div><a href="#" data-sans-lien>Plus {{ icone("bas") }}</a>
+      <div class="deroulant-verre"><a href="/liste-noire"><b>Liste noire</b><small>adresses et pays bloqués</small></a><a href="/rapport"><b>Rapport mensuel</b><small>à enregistrer en PDF</small></a><a href="/securite"><b>Connexion &amp; 2FA</b><small>Authenticator, audit</small></a><a href="/reglages"><b>Réglages</b><small>apparence, notifications</small></a></div></div>
+    <span class="souligne-verre" aria-hidden="true"></span>
+  </nav>
   <div class="barre-droite">
     <form class="recherche-pilule cache-petit" action="/recherche" method="get" role="search" data-recherche>
       {{ icone("loupe") }}<input name="q" placeholder="Rechercher une IP, un site…" aria-label="Rechercher" autocomplete="off" autocapitalize="off" spellcheck="false"><kbd>/</kbd>
@@ -47,6 +60,7 @@
     <span class="etat-rond {{ 'danger' if alerte_globale else 'ok' }}" role="status" title="{% if alerte_globale %}Un site est en panne{% else %}Tous les sites répondent{% endif %}"><span class="point" aria-hidden="true"></span><span class="visuellement-cache">{% if alerte_globale %}Panne en cours{% else %}Opérationnel{% endif %}</span></span>
     <a class="rond" href="/alertes" aria-label="{{ nb_alertes }} alerte{{ 's' if nb_alertes > 1 }} en attente">{{ icone("cloche") }}{% if nb_alertes %}<span class="compte">{{ nb_alertes if nb_alertes < 100 else "99+" }}</span>{% endif %}</a>
     <a class="rond" href="/reglages" aria-label="Réglages">{{ icone("reglages") }}</a>
+    <button class="rond bouton-menu-verre" type="button" data-plus aria-haspopup="dialog" aria-label="Menu">{{ icone("menu") }}</button>
     <form method="post" action="/deconnexion" class="inline"><button class="rond" type="submit" aria-label="Se déconnecter" title="Se déconnecter">{{ icone("quitter") }}</button></form>
   </div>
 </header>
@@ -67,6 +81,38 @@
   {% set dans_plus = chemin.startswith("/liste-noire") or chemin.startswith("/carte") or chemin.startswith("/rapport") or chemin.startswith("/journal") or chemin.startswith("/ip/") or chemin.startswith("/securite") or chemin.startswith("/reglages") or chemin.startswith("/recherche") %}
   <button type="button" data-plus {% if dans_plus %}aria-current="page"{% endif %} aria-haspopup="dialog"><span class="onglet-ico">{{ icone("menu") }}</span><span>Menu</span></button>
 </nav>
+{# Barre façon ZimaOS : icônes seules, loupe de verre qui déforme les icônes (téléphone : 5 onglets ; ordinateur : dock en bas). #}
+{% macro badge_alertes() %}{% if nb_alertes %}<span class="compte">{{ nb_alertes if nb_alertes < 100 else "99+" }}</span>{% endif %}{% endmacro %}
+{% for genre, items in [("z-tel", [("/", "vue", "Accueil"), ("/serveur", "serveur", "Serveur"), ("/sites", "bouclier", "Sites"), ("/alertes", "cloche", "Alertes"), ("+", "menu", "Menu")]),
+                        ("z-ordi", [("/", "vue", "Vue d’ensemble"), ("/sites", "bouclier", "Sites"), ("/serveur", "serveur", "Serveur"), ("/journal", "journal", "Journal"), ("/carte", "sites", "Carte"), ("/alertes", "cloche", "Alertes"), ("/liste-noire", "noire", "Liste noire"), ("/reglages", "reglages", "Réglages"), ("+", "menu", "Menu")])] %}
+<nav class="nav-zima {{ genre }}" aria-label="Navigation" style="--n: {{ items|length }}">
+  <span class="zima-actif" aria-hidden="true"></span>
+  {% for href, ic, nom in items %}
+  {% if href == "+" %}<button type="button" data-plus aria-haspopup="dialog" aria-label="{{ nom }}" title="{{ nom }}">{{ icone(ic) }}</button>
+  {% else %}<a href="{{ href }}" {{ actif(href) }} aria-label="{{ nom }}" title="{{ nom }}">{{ icone(ic) }}{% if href == "/sites" %}<i class="zima-point {{ 'danger' if alerte_globale }}"></i>{% endif %}{% if href == "/alertes" %}{{ badge_alertes() }}{% endif %}</a>{% endif %}
+  {% endfor %}
+  <span class="zima-lentille" aria-hidden="true"><span class="zima-copie"></span></span>
+</nav>
+{% endfor %}
+{# Pilule qui glisse (Liquid Glass) : la bulle glisse vers l'onglet touché ; sur téléphone, seul l'onglet actif affiche son nom. #}
+{% for genre, items in [("p-tel", [("/", "vue", "Accueil"), ("/serveur", "serveur", "Serveur"), ("/sites", "bouclier", "Sites"), ("/alertes", "cloche", "Alertes"), ("+", "menu", "Menu")]),
+                        ("p-ordi", [("/", "vue", "Vue d’ensemble"), ("/sites", "bouclier", "Sites"), ("/serveur", "serveur", "Serveur"), ("/journal", "journal", "Journal"), ("/carte", "sites", "Carte"), ("/alertes", "cloche", "Alertes"), ("+", "menu", "Plus")])] %}
+<nav class="nav-pilule {{ genre }}" aria-label="Navigation">
+  <span class="pilule-bulle" aria-hidden="true"></span>
+  {% for href, ic, nom in items %}
+  {% if href == "+" %}<button type="button" data-plus aria-haspopup="dialog">{{ icone(ic) }}<span>{{ nom }}</span></button>
+  {% else %}<a href="{{ href }}" {{ actif(href) }}>{{ icone(ic) }}<span>{{ nom }}</span>{% if href == "/alertes" %}{{ badge_alertes() }}{% endif %}</a>{% endif %}
+  {% endfor %}
+  <span class="pilule-sep" aria-hidden="true"></span>
+  <button type="button" class="pilule-theme" aria-label="Changer de thème" title="Thème clair / sombre"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+</nav>
+{% endfor %}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="refraction-verre" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+    <feImage x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="carte" href="/static/carte-refraction.svg"/>
+    <feDisplacementMap in="SourceGraphic" in2="carte" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
 <dialog class="feuille feuille-plus" id="feuille-plus" aria-label="Plus">
   <div class="poignee" aria-hidden="true"></div>
   <ul class="liste-plus">
@@ -91,7 +137,7 @@
   const tic = () => { if (horloge) horloge.textContent = new Date().toLocaleString("fr-FR", {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}); };
   tic(); setInterval(tic, 15000);
   const plus = document.getElementById("feuille-plus");
-  document.querySelector("[data-plus]")?.addEventListener("click", () => plus.showModal());
+  document.querySelectorAll("[data-plus]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); plus.showModal(); }));
   plus?.addEventListener("click", (e) => { if (e.target === plus) plus.close(); });  // toucher à côté ferme le panneau
   // Barre d'onglets façon iOS 26 : en glissant le pouce, une loupe de verre suit le doigt et grossit l'onglet survolé ;
   // au lâcher, l'onglet sous le doigt s'ouvre et la pastille de sélection glisse jusqu'à lui.
@@ -207,6 +253,72 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "/" || e.target.matches("input, textarea, select") || e.metaKey || e.ctrlKey) return;
   const c = document.querySelector(".recherche-pilule input"); if (c && c.offsetParent) { e.preventDefault(); c.focus(); }
 });
+// ----- Navigation au choix (Réglages → Apparence) : ZimaOS, pilule qui glisse, barre du haut en verre -----
+(() => {
+  const petit = () => matchMedia("(max-width: 900px)").matches;
+  const aller = (el) => { if (el.matches("[data-plus]")) document.getElementById("feuille-plus").showModal(); else if (!el.hasAttribute("aria-current")) setTimeout(() => { location.href = el.href; }, 200); };
+  // ZimaOS : pastille sur l'onglet actif ; au doigt, une loupe suit le pouce et montre une copie grossie et déformée des icônes.
+  document.querySelectorAll(".nav-zima").forEach((barre) => {
+    const items = [...barre.querySelectorAll(":scope > a, :scope > button")], n = items.length;
+    const pastille = barre.querySelector(".zima-actif"), lent = barre.querySelector(".zima-lentille"), copie = lent.querySelector(".zima-copie");
+    copie.innerHTML = items.map((el) => `<span>${el.querySelector("svg").outerHTML}</span>`).join("");
+    let actif = items.findIndex((el) => el.hasAttribute("aria-current")), suivi = null, geo = null, vise = 0, pos = 0, boucle = 0;
+    const placer = () => { pastille.style.opacity = actif < 0 ? 0 : 1; if (actif >= 0) pastille.style.transform = `translateX(${actif * (barre.clientWidth - 16) / n}px)`; };
+    requestAnimationFrame(placer); addEventListener("resize", placer);
+    const dessiner = () => {
+      const e = vise - pos; pos += e * 0.32;
+      const x = pos - geo.w / 2, etire = Math.min(Math.abs(e) / 240, .15);
+      lent.style.transform = `translate3d(${x}px,0,0) scale(${1 + etire},${1 - etire * .5})`;
+      copie.style.transform = `translateX(${pos - x}px) scale(1.25) translateX(${-pos}px)`;
+      boucle = (suivi !== null || Math.abs(e) > .3) ? requestAnimationFrame(dessiner) : 0;
+    };
+    const bouger = (cx) => { vise = Math.min(Math.max(cx - geo.g, geo.w / 2 - 10), geo.l - geo.w / 2 + 10); if (!boucle) boucle = requestAnimationFrame(dessiner); };
+    barre.addEventListener("pointerdown", (e) => {
+      if (e.button) return; suivi = e.pointerId; barre.setPointerCapture(e.pointerId);
+      const r = barre.getBoundingClientRect(); geo = { g: r.left + barre.clientLeft, l: r.width, w: lent.offsetWidth }; copie.style.width = r.width + "px";
+      bouger(e.clientX); pos = vise; barre.classList.add("glisse");
+    });
+    barre.addEventListener("pointermove", (e) => { if (e.pointerId === suivi) bouger(e.clientX); }, { passive: true });
+    const finir = (ouvrir) => {
+      if (suivi === null) return; suivi = null; barre.classList.remove("glisse"); if (!ouvrir) return;
+      const k = Math.min(n - 1, Math.max(0, Math.floor((vise - 8) / ((geo.l - 16) / n))));
+      if (!items[k].matches("[data-plus]")) { actif = k; placer(); }
+      aller(items[k]);
+    };
+    barre.addEventListener("pointerup", () => finir(true)); barre.addEventListener("pointercancel", () => finir(false));
+    barre.addEventListener("click", (e) => { if (e.detail) { e.preventDefault(); e.stopPropagation(); } }, true);
+    barre.addEventListener("dragstart", (e) => e.preventDefault());
+  });
+  // Pilule : la bulle glisse vers l'onglet touché, puis la page s'ouvre.
+  document.querySelectorAll(".nav-pilule").forEach((p) => {
+    const bulle = p.querySelector(".pilule-bulle"), items = [...p.querySelectorAll(":scope > a, :scope > button[data-plus]")];
+    const placer = (el) => { if (!el || !el.offsetWidth) { bulle.style.opacity = 0; return; } bulle.style.opacity = 1; bulle.style.width = el.offsetWidth + "px"; bulle.style.transform = `translateX(${el.offsetLeft}px)`; };
+    const courant = () => items.find((el) => el.hasAttribute("aria-current"));
+    requestAnimationFrame(() => { placer(courant()); requestAnimationFrame(() => p.classList.add("pret")); });
+    addEventListener("resize", () => placer(courant()));
+    items.forEach((el) => el.addEventListener("click", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (el.matches("[data-plus]")) { document.getElementById("feuille-plus").showModal(); return; }
+      items.forEach((x) => x.removeAttribute("aria-current")); el.setAttribute("aria-current", "page");
+      requestAnimationFrame(() => placer(el)); aller(el);
+    }));
+    p.querySelector(".pilule-theme").addEventListener("click", async () => {
+      const h = document.documentElement, sombre = h.dataset.theme === "sombre";
+      await fetch("/interface/apparence", { method: "POST", body: new URLSearchParams({ theme: sombre ? "clair" : "sombre" }) });
+      location.reload();
+    });
+  });
+  // Barre du haut en verre : trait blanc qui suit la souris ; « Plus » ne mène nulle part (il ouvre son menu).
+  document.querySelectorAll(".nav-verre").forEach((nav) => {
+    const trait = nav.querySelector(".souligne-verre"), liens = [...nav.querySelectorAll(":scope > div > a")];
+    const sur = (a) => { if (!a) { trait.style.opacity = 0; return; } trait.style.opacity = 1; trait.style.width = (a.offsetWidth - 24) + "px"; trait.style.transform = `translateX(${a.parentElement.offsetLeft + 12}px)`; };
+    const actif = () => nav.querySelector("a[aria-current]");
+    liens.forEach((a) => a.addEventListener("mouseenter", () => sur(a)));
+    nav.addEventListener("mouseleave", () => sur(actif()));
+    nav.querySelector("[data-sans-lien]")?.addEventListener("click", (e) => e.preventDefault());
+    requestAnimationFrame(() => sur(actif())); addEventListener("resize", () => sur(actif()));
+  });
+})();
 // Mise à jour douce de toute la page : récupère la nouvelle version en arrière-plan et remplace seulement le contenu
 // des blocs marqués data-rafraichir (aucune page blanche, aucune animation rejouée). Les zones en direct sont exclues.
 window.rafraichirPage = async () => {

@@ -1620,3 +1620,88 @@ a.rech-item, a.rech-item:visited, .rech-txt b, a.reglage-ligne, a.reglage-ligne:
 [data-theme="sombre"] .courbe-srv .grille { stroke: rgba(255,255,255,.1); }
 [data-theme="sombre"] .pastilles-couleur input:checked + span { box-shadow: 0 0 0 3px #1c1f2b, 0 0 0 5px #fff; }
 [data-theme="sombre"] .etat-vide-texte, [data-theme="sombre"] .note, [data-theme="sombre"] .doux { color: #a1a8b5; }
+
+/* 34. Navigation au choix (Réglages → Apparence) : téléphone (≤ 900 px) et ordinateur réglés séparément.
+   html[data-nav-tel] / html[data-nav-ordi] = classique | zima | pilule | verre */
+.nav-verre, .nav-zima, .nav-pilule, .bouton-menu-verre { display: none; }
+
+/* --- ZimaOS --- */
+.nav-zima { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom));
+  grid-template-columns: repeat(var(--n), 1fr); height: 72px; padding: 0 8px; border-radius: 999px; width: min(calc(100vw - 28px), calc(var(--n) * 72px + 16px));
+  background: rgba(30,30,34,.62); -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(255,255,255,.12), 0 18px 40px rgba(0,0,0,.35);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.nav-zima > a, .nav-zima > button { position: relative; z-index: 1; display: grid; place-items: center; color: #f5f5f7; background: none; border: 0; padding: 0; text-decoration: none; cursor: pointer; -webkit-user-drag: none; }
+.nav-zima .ico { width: 26px; height: 26px; pointer-events: none; }
+.nav-zima .compte { position: absolute; top: 12px; left: calc(50% + 6px); margin: 0; min-width: 18px; height: 18px; line-height: 18px; font-size: .62rem; padding: 0 5px; background: #ff2d55; color: #fff; border-radius: 9px; }
+.zima-point { position: absolute; top: 19px; left: calc(50% + 7px); width: 9px; height: 9px; border-radius: 50%; background: #3dd672; box-shadow: 0 0 0 2px rgba(30,30,34,.9); }
+.zima-point.danger { background: #ef4444; }
+.zima-actif { position: absolute; top: 8px; bottom: 8px; left: 8px; width: calc((100% - 16px) / var(--n)); border-radius: 999px; background: rgba(0,0,0,.45); transition: transform .45s cubic-bezier(.3,1.35,.45,1), opacity .2s; }
+.zima-lentille { position: absolute; z-index: 3; top: -12px; bottom: -12px; left: 0; width: 108px; border-radius: 999px; overflow: hidden; pointer-events: none; opacity: 0; scale: .6;
+  transition: opacity .15s, scale .35s cubic-bezier(.3,1.6,.5,1); will-change: transform; background: rgba(255,255,255,.05);
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55), inset 4px 5px 10px rgba(255,255,255,.35), inset -6px -6px 12px rgba(120,190,255,.45),
+    inset 7px -5px 14px rgba(255,120,210,.35), inset -8px 6px 14px rgba(255,230,120,.3), 0 12px 28px rgba(0,0,0,.45); }
+.zima-copie { position: absolute; top: 12px; left: 0; height: 72px; display: grid; grid-template-columns: repeat(var(--n), 1fr); padding: 0 8px; color: #fff; filter: url(#refraction-verre); transform-origin: 0 50%; }
+.zima-copie span { display: grid; place-items: center; } .zima-copie .ico { width: 26px; height: 26px; }
+.nav-zima.glisse .zima-lentille { opacity: 1; scale: 1; }
+
+/* --- Pilule qui glisse --- */
+.nav-pilule { position: fixed; z-index: 40; align-items: center; gap: 2px; padding: 6px; border-radius: 999px;
+  background: rgba(22,18,34,.62); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 1px rgba(255,255,255,.14), 0 14px 34px rgba(0,0,0,.3); }
+.nav-pilule > a, .nav-pilule > button { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 16px; border: 0; border-radius: 999px;
+  background: none; color: rgba(255,255,255,.75); font: 700 .9rem var(--police); text-decoration: none; cursor: pointer; white-space: nowrap; transition: color .25s; }
+.nav-pilule .ico { width: 21px; height: 21px; flex: none; }
+.nav-pilule > [aria-current] { color: #fff; }
+.nav-pilule .compte { margin: 0; min-width: 18px; height: 18px; line-height: 18px; font-size: .62rem; padding: 0 5px; background: #ff2d55; color: #fff; border-radius: 9px; }
+.pilule-bulle { position: absolute; z-index: 0; top: 6px; bottom: 6px; left: 0; width: 0; border-radius: 999px; background: rgba(255,255,255,.2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 2px rgba(0,0,0,.18), 0 6px 16px rgba(0,0,0,.25); opacity: 0; }
+.nav-pilule.pret .pilule-bulle { transition: transform .55s cubic-bezier(.3,1.4,.45,1), width .55s cubic-bezier(.3,1.4,.45,1), opacity .2s; }
+.pilule-sep { width: 1px; align-self: stretch; margin: 10px 2px; background: rgba(255,255,255,.22); }
+.nav-pilule .pilule-theme { padding: 0 12px; }
+
+/* --- Barre du haut en verre --- */
+.nav-verre { position: relative; gap: 2px; margin: 0 auto; }
+.nav-verre > div { position: relative; }
+.nav-verre > div > a { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 12px; color: rgba(255,255,255,.75); text-decoration: none; font: 600 .9rem var(--police); white-space: nowrap; transition: color .2s; }
+.nav-verre > div > a:hover, .nav-verre > div > a[aria-current] { color: #fff; }
+.nav-verre > div > a .ico { width: 13px; height: 13px; stroke-width: 2.4; opacity: .6; transition: transform .25s; }
+.nav-verre > div:hover > a .ico, .nav-verre > div:focus-within > a .ico { transform: rotate(180deg); }
+.souligne-verre { position: absolute; bottom: 3px; left: 0; height: 2px; width: 0; border-radius: 2px; background: #fff; transition: transform .35s cubic-bezier(.3,1.3,.45,1), width .35s cubic-bezier(.3,1.3,.45,1), opacity .2s; }
+.deroulant-verre { position: absolute; z-index: 50; top: calc(100% + 10px); left: 0; min-width: 240px; padding: 8px; border-radius: 16px; opacity: 0; visibility: hidden; transform: translateY(-6px) scale(.98); transition: .2s;
+  background: rgba(24,24,28,.78); -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1), 0 20px 40px rgba(0,0,0,.45); }
+.nav-verre > div:hover .deroulant-verre, .nav-verre > div:focus-within .deroulant-verre { opacity: 1; visibility: visible; transform: none; }
+.deroulant-verre a { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; color: #fff; text-decoration: none; }
+.deroulant-verre a:hover { background: rgba(255,255,255,.08); }
+.deroulant-verre b { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: .9rem; } .deroulant-verre small { color: #a1a8b5; font-size: .76rem; }
+.pastille-etat { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; } .pastille-etat.e-ok { background: #3dd672; } .pastille-etat.e-panne { background: #ef4444; } .pastille-etat.e-hoquet { background: #f59e0b; }
+
+/* --- Ordinateur --- */
+@media (min-width: 901px) {
+  html:not([data-nav-ordi="classique"]) .rail, html:not([data-nav-ordi="classique"]) .pilules-nav { display: none !important; }
+  html[data-nav-ordi="zima"] .nav-zima.z-ordi { display: grid; }
+  html[data-nav-ordi="zima"] .contenu, html[data-nav-ordi="pilule"] .contenu { padding-bottom: 110px; }
+  html[data-nav-ordi="pilule"] .nav-pilule.p-ordi { display: flex; left: 50%; transform: translateX(-50%); bottom: 18px; }
+  html[data-nav-ordi="verre"] .nav-verre { display: flex; }
+  html[data-nav-ordi="verre"] .barre-haut-t { margin: 10px 14px 0; border-radius: 18px; background: rgba(20,20,22,.62) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 1px rgba(255,255,255,.08), 0 16px 40px rgba(0,0,0,.3); }
+  html[data-nav-ordi="verre"] .barre-haut-t .nom-appli { color: #fff; }
+  html:not([data-nav-ordi="classique"]) .contenu { padding-left: 28px; }
+}
+/* --- Téléphone --- */
+@media (max-width: 900px) {
+  html:not([data-nav-tel="classique"]) .barre-onglets { display: none !important; }
+  html[data-nav-tel="zima"] .nav-zima.z-tel { display: grid; }
+  html[data-nav-tel="pilule"] .nav-pilule.p-tel { display: flex; left: 14px; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); justify-content: space-between; }
+  html[data-nav-tel="pilule"] .nav-pilule.p-tel > a:not([aria-current]) span:not(.compte), html[data-nav-tel="pilule"] .nav-pilule.p-tel > button span { display: none; }
+  html[data-nav-tel="pilule"] .nav-pilule.p-tel > a, html[data-nav-tel="pilule"] .nav-pilule.p-tel > button { padding: 0 12px; }
+  html[data-nav-tel="pilule"] .nav-pilule.p-tel .compte { position: absolute; top: 4px; right: 2px; }
+  html[data-nav-tel="verre"] .bouton-menu-verre { display: inline-grid; }
+  html[data-nav-tel="verre"] .contenu { padding-bottom: calc(30px + env(safe-area-inset-bottom)); }
+  html[data-nav-tel="verre"] .barre-haut-t { background: rgba(20,20,22,.62) !important; -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); box-shadow: 0 1px 0 rgba(255,255,255,.08); }
+  html[data-nav-tel="verre"] .barre-haut-t .rond { background: rgba(255,255,255,.1) !important; color: #fff !important; border-color: rgba(255,255,255,.12) !important; }
+}
+@media (prefers-reduced-motion: reduce) { .zima-actif, .nav-pilule.pret .pilule-bulle, .souligne-verre, .deroulant-verre { transition: none !important; } }
+/* Les boutons des barres ZimaOS et pilule ne prennent pas le style des boutons ordinaires (fond, ombre). */
+.nav-zima > button, .nav-pilule > button { background: none !important; box-shadow: none !important; border: 0 !important; min-height: 0; filter: none; }
+.nav-pilule > button { color: rgba(255,255,255,.75) !important; }
