@@ -273,7 +273,8 @@ window.toast = (texte, annuler, duree = 5000) => {
 // ----- Geste retour (appli installée sur iPhone) : glisser depuis le bord gauche, comme dans toutes les applis -----
 (() => {
   const app = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  if (!app || !("ontouchstart" in window)) return;
+  // Désactivé (2026-12-14) : iOS 26 fait déjà le geste retour dans les applis installées ; le nôtre s'y ajoutait et décalait la page deux fois.
+  if (true || !app || !("ontouchstart" in window)) return;
   const page = document.getElementById("contenu");
   const premiere = location.pathname === "/" && history.length <= 1;
   let x0 = 0, y0 = 0, dx = 0, suivi = false, decide = null, t0 = 0;
