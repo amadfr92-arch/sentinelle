@@ -621,6 +621,10 @@ body::before { content: none; }
 /* Fonds d'écran : dégradés « maillés » à la manière des fonds macOS, ou photo de l'utilisateur. */
 .fond-ecran { position: fixed; inset: 0; z-index: -1; background: #05060a; }
 .fond-ecran::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.35)); }
+/* Encoche : la barre d'etat iOS (couleur theme-color) reste pleine jusqu'au bas de l'encoche, puis se fond dans le degrade — plus de ligne nette facon Android. */
+.fond-ecran::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top) + 72px); z-index: 1; pointer-events: none;
+  background: linear-gradient(180deg, #0b0d12 0, #0b0d12 env(safe-area-inset-top), transparent calc(env(safe-area-inset-top) + 72px)); }
+[data-theme="clair"] .fond-ecran::before { background: linear-gradient(180deg, #f3f6f4 0, #f3f6f4 env(safe-area-inset-top), transparent calc(env(safe-area-inset-top) + 72px)); }
 [data-fond="aurore"] .fond-ecran, .fond-aurore { background:
   radial-gradient(60% 55% at 15% 10%, #3b5bff 0%, transparent 60%), radial-gradient(55% 60% at 85% 15%, #b44cff 0%, transparent 60%),
   radial-gradient(70% 60% at 70% 95%, #ff5e8a 0%, transparent 60%), radial-gradient(60% 50% at 10% 90%, #00b3c7 0%, transparent 62%), #120a2e; }
