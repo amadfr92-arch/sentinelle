@@ -347,8 +347,9 @@ window.toast = (texte, annuler, duree = 5000) => {
     items.forEach((el) => el.addEventListener("click", (e) => {
       e.preventDefault(); e.stopPropagation();
       if (el.matches("[data-plus]")) { document.getElementById("feuille-plus").showModal(); return; }
+      aller(el);  // vérifie aria-current AVANT qu'on le déplace, sinon la page ne s'ouvre jamais
       items.forEach((x) => x.removeAttribute("aria-current")); el.setAttribute("aria-current", "page");
-      requestAnimationFrame(() => placer(el)); aller(el);
+      requestAnimationFrame(() => placer(el));
     }));
     p.querySelector(".pilule-theme").addEventListener("click", async () => {
       const h = document.documentElement, sombre = h.dataset.theme === "sombre";
