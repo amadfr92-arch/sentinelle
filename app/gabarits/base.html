@@ -6,14 +6,20 @@
 <meta name="robots" content="noindex, nofollow">
 {% set sombre = apparence is defined and apparence.theme == "sombre" %}
 <meta name="color-scheme" content="{{ 'dark' if sombre else 'light' }}">
-<meta name="theme-color" content="{{ '#0b0d12' if sombre else '#f3f6f4' }}">
-{# Thème automatique : suit le mode clair/sombre de l'appareil, et bascule en direct quand il change. #}
-<script>(() => { const h = document.documentElement; if (!h.hasAttribute("data-theme-auto")) return;
-  const m = matchMedia("(prefers-color-scheme: dark)");
-  const appliquer = () => { const s = m.matches; h.dataset.theme = s ? "sombre" : "clair";
-    const t = document.querySelector('meta[name="theme-color"]'); if (t) t.content = s ? "#0b0d12" : "#f3f6f4";
-    const c = document.querySelector('meta[name="color-scheme"]'); if (c) c.content = s ? "dark" : "light"; };
-  appliquer(); m.addEventListener("change", appliquer); })();</script>
+<meta name="theme-color" content="#f3f4f1">
+<script>(() => { const h = document.documentElement;
+  // Barre d'état iOS : prend la couleur profonde du fond choisi (au lieu d'un noir qui tranche), elle se fond ainsi dans le dégradé.
+  const BASES = { aurore: "#120a2e", ocean: "#031a3a", crepuscule: "#1d0b2e", graphite: "#0b0c10", foret: "#04140c", image: "#0b0d12" };
+  const barre = () => { const sombre = h.dataset.theme === "sombre";
+    const c = sombre ? (BASES[h.dataset.fond] || "#0b0d12") : "#f3f4f1";
+    const t = document.querySelector('meta[name="theme-color"]'); if (t) t.content = c;
+    const s = document.querySelector('meta[name="color-scheme"]'); if (s) s.content = sombre ? "dark" : "light"; };
+  // Thème automatique : suit le mode clair/sombre de l'appareil, et bascule en direct.
+  if (h.hasAttribute("data-theme-auto")) { const m = matchMedia("(prefers-color-scheme: dark)");
+    const appliquer = () => { h.dataset.theme = m.matches ? "sombre" : "clair"; barre(); };
+    appliquer(); m.addEventListener("change", appliquer); }
+  else barre();
+})();</script>
 <title>{% block titre %}Sentinelle{% endblock %} · Sentinelle</title>
 <link rel="preload" href="/static/polices/inter.woff2" as="font" type="font/woff2" crossorigin>
 <script>addEventListener("pagereveal", (e) => { if (sessionStorage.getItem("transition-retour")) { sessionStorage.removeItem("transition-retour");
