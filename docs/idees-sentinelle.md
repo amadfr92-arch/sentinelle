@@ -6,7 +6,7 @@ Copie locale, enrichie au fil du temps. « Déjà en place » = fonctionnalité 
 ## Interface et sensations
 1. Skeleton loading — *déjà en place.*
 2. Tirer pour actualiser avec le logo « La ronde » animé.
-3. Chiffres qui défilent (compteurs animés).
+3. Chiffres qui défilent (compteurs animés). — *déjà en place.*
 4. Carte qui s'ouvre en page (style App Store).
 5. Retour haptique léger (à vérifier en PWA iOS).
 6. Petite célébration quand 0 alerte / tout en ligne.
