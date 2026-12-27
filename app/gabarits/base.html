@@ -396,6 +396,7 @@ window.rafraichirPage = async () => {
       const ancien = document.querySelector(`[data-rafraichir="${CSS.escape(neuf.dataset.rafraichir)}"]`);
       if (ancien && ancien.innerHTML !== neuf.innerHTML) ancien.innerHTML = neuf.innerHTML;
     });
+    window.animerChiffres?.();  // relance le défilement des chiffres remplacés
   } catch (e) {}
 };
 // Actualisation d'une zone sans recharger la page : les jauges et valeurs marquées data-k glissent vers leur nouvelle valeur.
@@ -454,6 +455,42 @@ window.actualiserZone = async (zone, url) => {
   addEventListener("pagehide", annuler);
   addEventListener("pageshow", (e) => { if (e.persisted) annuler(); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") annuler(); });
+})();
+</script>
+<script>
+// Chiffres qui defilent : chaque grand nombre compte de 0 jusqu'a sa valeur quand il arrive a l'ecran.
+// Exclut la zone Serveur en direct (#vivant, rafraichie toutes les 1,5 s) et respecte « animations reduites ».
+(() => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const info = (txt) => {
+    const m = txt.match(/-?\d[\d   ]*(?:,\d+)?/);
+    if (!m) return null;
+    const raw = m[0], groupe = /[   ]/.test(raw), propre = raw.replace(/[   ]/g, "");
+    const virg = propre.indexOf(","), dec = virg >= 0 ? propre.length - virg - 1 : 0;
+    const val = parseFloat(propre.replace(",", "."));
+    if (!isFinite(val)) return null;
+    return { debut: m.index, fin: m.index + raw.length, val, dec, groupe };
+  };
+  const animer = (el) => {
+    if (el.dataset.anime) return; el.dataset.anime = "1";
+    const nd = [...el.childNodes].find((n) => n.nodeType === 3 && /\d/.test(n.textContent));
+    if (!nd) return;
+    const i = info(nd.textContent); if (!i) return;
+    const txt = nd.textContent, avant = txt.slice(0, i.debut), apres = txt.slice(i.fin);
+    const fmt = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: i.dec, maximumFractionDigits: i.dec, useGrouping: i.groupe });
+    const duree = 650, t0 = performance.now();
+    const pas = (t) => {
+      const p = Math.min((t - t0) / duree, 1), e = 1 - Math.pow(1 - p, 3);
+      nd.textContent = avant + fmt.format(i.val * e) + apres;
+      if (p < 1) requestAnimationFrame(pas); else nd.textContent = avant + fmt.format(i.val) + apres;
+    };
+    requestAnimationFrame(pas);
+  };
+  const vise = () => [...document.querySelectorAll(".vive-valeur, .grand-chiffre, .valeur")].filter((el) => !el.closest("#vivant") && !el.dataset.anime);
+  const obs = new IntersectionObserver((lot) => lot.forEach((x) => { if (x.isIntersecting) { animer(x.target); obs.unobserve(x.target); } }), { threshold: .4 });
+  const scruter = () => vise().forEach((el) => obs.observe(el));
+  scruter();
+  window.animerChiffres = scruter;  // a rappeler apres une mise a jour douce de la page
 })();
 </script>
 </body>
