@@ -31,6 +31,13 @@
 <body data-version="{{ VERSION }}">
 {% include "_lancement.html" %}
 <a class="evitement" href="#contenu">Aller au contenu</a>
+<div class="squelette" id="squelette" aria-hidden="true">
+  <div class="sq-barre"><span class="sq sq-logo"></span><span class="sq-ronds"><span class="sq sq-rond"></span><span class="sq sq-rond"></span><span class="sq sq-rond"></span></span></div>
+  <span class="sq sq-titre"></span>
+  <span class="sq sq-pilule"></span>
+  <div class="sq-cartes"><span class="sq sq-carte"></span><span class="sq sq-carte"></span></div>
+  <div class="sq-lignes"><span class="sq sq-l"></span><span class="sq sq-l court"></span><span class="sq sq-l"></span></div>
+</div>
 {% set applis = [
   ("/", "vue", "Vue d’ensemble", "a-bleu"), ("/sites", "sites", "Sites", "a-cyan"), ("/serveur", "serveur", "Serveur", "a-violet"),
   ("/journal", "journal", "Journal", "a-gris"), ("/carte", "sites", "Carte du monde", "a-cyan"), ("/alertes", "alertes", "Alertes", "a-orange"), ("/liste-noire", "noire", "Liste noire", "a-rouge"),
@@ -190,7 +197,7 @@
       if (cible.matches("[data-plus]")) { plus.showModal(); return; }
       if (cible.hasAttribute("aria-current")) return;
       items.forEach((el) => el.removeAttribute("aria-current")); cible.setAttribute("aria-current", "page"); placerInd(cible);
-      const href = cible.href; setTimeout(() => { location.href = href; }, 170);
+      const href = cible.href; window.planifierSquelette?.(); setTimeout(() => { location.href = href; }, 170);
     };
     barre.addEventListener("pointerdown", (e) => {
       if (e.button) return;
@@ -303,14 +310,14 @@ window.toast = (texte, annuler, duree = 5000) => {
     if (decide && (dx > innerWidth * 0.33 || (vite && dx > 40))) {
       page.style.transform = `translateX(${innerWidth}px)`;
       sessionStorage.setItem("transition-retour", "1");
-      setTimeout(() => { if (history.length > 1) history.back(); else location.href = "/"; }, 180);
+      window.planifierSquelette?.(); setTimeout(() => { if (history.length > 1) history.back(); else location.href = "/"; }, 180);
     } else { page.style.transform = ""; setTimeout(() => document.documentElement.classList.remove("geste-retour"), 300); }
   });
 })();
 // ----- Navigation au choix (Réglages → Apparence) : ZimaOS, pilule qui glisse, barre du haut en verre -----
 (() => {
   const petit = () => matchMedia("(max-width: 900px)").matches;
-  const aller = (el) => { if (el.matches("[data-plus]")) document.getElementById("feuille-plus").showModal(); else if (!el.hasAttribute("aria-current")) setTimeout(() => { location.href = el.href; }, 200); };
+  const aller = (el) => { if (el.matches("[data-plus]")) document.getElementById("feuille-plus").showModal(); else if (!el.hasAttribute("aria-current")) { window.planifierSquelette?.(); setTimeout(() => { location.href = el.href; }, 200); } };
   // ZimaOS : pastille sur l'onglet actif ; au doigt, une loupe suit le pouce et montre une copie grossie et déformée des icônes.
   document.querySelectorAll(".nav-zima").forEach((barre) => {
     const items = [...barre.querySelectorAll(":scope > a, :scope > button")], n = items.length;
@@ -421,5 +428,33 @@ window.actualiserZone = async (zone, url) => {
 };
 </script>
 {% block script %}{% endblock %}
+<script>
+// Squelette de chargement : si une navigation vers une autre page traîne (> 450 ms), on montre la silhouette grise
+// à la place de l'ancienne page figée. Le minuteur disparaît avec le document dès que la nouvelle page s'affiche
+// (chargement rapide = aucun clignotement). Masqué au retour arrière (bfcache) et quand l'onglet revient au premier plan.
+(() => {
+  const sq = document.getElementById("squelette");
+  if (!sq) return;
+  let minuteur = 0;
+  const montrer = () => { sq.classList.add("visible"); };
+  const planifier = () => { clearTimeout(minuteur); minuteur = setTimeout(montrer, 450); };
+  const annuler = () => { clearTimeout(minuteur); sq.classList.remove("visible"); };
+  window.planifierSquelette = planifier;  // utilisable par les onglets / le geste retour
+  addEventListener("click", (e) => {
+    if (e.defaultPrevented) return;
+    const a = e.target.closest("a[href]");
+    if (!a || a.target === "_blank" || a.hasAttribute("download") || a.dataset.plus !== undefined || a.dataset.sansLien !== undefined) return;
+    let u; try { u = new URL(a.href, location.href); } catch { return; }
+    if (u.origin !== location.origin) return;                 // lien externe : navigateur quitte l'appli
+    if (u.pathname === location.pathname && u.hash) return;    // ancre sur la même page
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    planifier();
+  }, true);
+  addEventListener("submit", (e) => { const f = e.target; if (f.matches("form") && (f.method || "get").toLowerCase() === "get" && !f.hasAttribute("data-recherche")) planifier(); }, true);
+  addEventListener("pagehide", annuler);
+  addEventListener("pageshow", (e) => { if (e.persisted) annuler(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") annuler(); });
+})();
+</script>
 </body>
 </html>
