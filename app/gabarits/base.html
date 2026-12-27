@@ -30,6 +30,8 @@
 </head>
 <body data-version="{{ VERSION }}">
 {% include "_lancement.html" %}
+{# Tirer pour actualiser : la ronde « La ronde » apparait en tirant vers le bas, puis tourne pendant le rafraichissement (appli installee seulement). #}
+<div class="ptr" id="ptr" aria-hidden="true"><svg class="ptr-ronde" viewBox="0 0 100 100">{% for a in range(0, 360, 15) %}<line class="ptr-t" x1="50" y1="13" x2="50" y2="27" transform="rotate({{ a }} 50 50)"/>{% endfor %}</svg></div>
 <a class="evitement" href="#contenu">Aller au contenu</a>
 <div class="squelette" id="squelette" aria-hidden="true">
   <div class="sq-barre"><span class="sq sq-logo"></span><span class="sq-ronds"><span class="sq sq-rond"></span><span class="sq sq-rond"></span><span class="sq sq-rond"></span></span></div>
@@ -491,6 +493,51 @@ window.actualiserZone = async (zone, url) => {
   const scruter = () => vise().forEach((el) => obs.observe(el));
   scruter();
   window.animerChiffres = scruter;  // a rappeler apres une mise a jour douce de la page
+})();
+</script>
+<script>
+// Tirer pour actualiser (appli installee) : en tirant vers le bas en haut de page, la ronde se remplit ;
+// au relachement passe le seuil, elle tourne pendant que la page se rafraichit en douceur, puis disparait.
+(() => {
+  const app = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (!app || !("ontouchstart" in window)) return;
+  const ptr = document.getElementById("ptr"); if (!ptr) return;
+  const ticks = [...ptr.querySelectorAll(".ptr-t")], ronde = ptr.querySelector(".ptr-ronde");
+  const SEUIL = 72;
+  let y0 = 0, x0 = 0, arme = false, tire = false, prog = 0, charge = false;
+  const enHaut = () => (window.scrollY || document.documentElement.scrollTop || 0) <= 0;
+  const clair = () => { ptr.style.transition = ""; ptr.style.opacity = ""; ptr.style.transform = ""; ronde.style.transform = ""; ticks.forEach((t) => t.style.opacity = ""); };
+  const reset = () => { ptr.style.transition = "opacity .25s, transform .25s"; ptr.style.opacity = ""; ptr.style.transform = ""; ronde.style.transform = ""; ticks.forEach((t) => t.style.opacity = ""); setTimeout(clair, 280); };
+  addEventListener("touchstart", (e) => {
+    if (charge || e.touches.length !== 1 || document.querySelector("dialog[open]")) { arme = false; return; }
+    const t = e.touches[0]; y0 = t.clientY; x0 = t.clientX; arme = enHaut(); tire = false;
+  }, { passive: true });
+  addEventListener("touchmove", (e) => {
+    if (!arme || charge || e.touches.length !== 1) return;
+    const t = e.touches[0], dy = t.clientY - y0, dx = Math.abs(t.clientX - x0);
+    if (dy <= 0 || dx > dy) { if (!tire) arme = false; return; }
+    if (!enHaut()) { arme = false; if (tire) { tire = false; reset(); } return; }
+    tire = true; e.preventDefault();
+    const pull = dy * 0.5; prog = pull / SEUIL;
+    ptr.style.opacity = Math.min(prog, 1);
+    ptr.style.transform = `translate(-50%, ${Math.min(pull * 0.45, 34)}px) scale(${0.4 + Math.min(prog, 1.3) * 0.5})`;
+    ronde.style.transform = `rotate(${Math.min(prog, 1) * 170}deg)`;
+    const nb = Math.round(Math.min(prog, 1) * 24);
+    ticks.forEach((tk, i) => { tk.style.opacity = i < nb ? 1 : .16; });
+  }, { passive: false });
+  const fin = () => {
+    if (!tire) return; tire = false;
+    if (prog >= 1 && !charge) {
+      charge = true;
+      clair(); ptr.classList.add("tourne");
+      const t0 = performance.now();
+      Promise.resolve(window.rafraichirPage ? window.rafraichirPage() : null).finally(() => {
+        setTimeout(() => { ptr.classList.remove("tourne"); charge = false; prog = 0; clair(); }, Math.max(0, 750 - (performance.now() - t0)));
+      });
+    } else reset();
+  };
+  addEventListener("touchend", fin, { passive: true });
+  addEventListener("touchcancel", () => { if (tire) { tire = false; reset(); } }, { passive: true });
 })();
 </script>
 </body>
