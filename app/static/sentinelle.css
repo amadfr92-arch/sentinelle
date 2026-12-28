@@ -1831,3 +1831,14 @@ html.vt-retour::view-transition-new(root) { animation: vt-retour-entree 320ms cu
 .widget.ouvrable { cursor: pointer; }
 .widget.ouvrable.vt-part { view-transition-name: vt-carte-ouvre; }
 ::view-transition-group(vt-carte-ouvre) { animation-duration: .42s; animation-timing-function: cubic-bezier(.2, .72, .2, 1); }
+/* ===== 41. Widget carte de chaleur des attaques (jour x heure) ===== */
+.chaleur { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+.chaleur-heures { display: grid; grid-template-columns: repeat(8, 1fr); font: 500 .62rem "DM Mono", var(--police-mono); color: var(--discret); margin-left: 34px; }
+.chaleur-ligne { display: flex; align-items: center; gap: 8px; }
+.chaleur-jour { width: 26px; flex: none; font: 500 .72rem var(--police); color: var(--texte-2); }
+.chaleur-cases { flex: 1; display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; }
+.chaleur-case { display: block; aspect-ratio: 1; border-radius: 3px;
+  background: color-mix(in srgb, #f0646e calc(var(--a, 0) * 100%), rgba(255, 255, 255, .055)); }
+[data-theme="clair"] .chaleur-case { background: color-mix(in srgb, #e5484d calc(var(--a, 0) * 100%), rgba(17, 24, 39, .06)); }
+.chaleur-legende { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: .72rem; color: var(--discret); }
+.chaleur-legende .chaleur-case { width: 13px; height: 13px; aspect-ratio: auto; border-radius: 3px; }

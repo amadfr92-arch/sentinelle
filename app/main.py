@@ -776,8 +776,22 @@ def accueil(request: Request):
         "pays_bloques": len(pays.liste()),
         "reputation": sum(reputation.resume()["sources"].values()),
     })
+    # Carte de chaleur : requêtes suspectes (erreurs 4xx/5xx = scans/attaques) par jour de semaine et par heure, sur 30 jours.
+    jours_ch = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"]
+    grille_ch = [[0] * 24 for _ in range(7)]
+    with db.connexion() as c:
+        for l in c.execute(
+            "SELECT CAST(strftime('%w', t, 'unixepoch', 'localtime') AS INTEGER) AS j, "
+            "CAST(strftime('%H', t, 'unixepoch', 'localtime') AS INTEGER) AS h, COUNT(*) AS n "
+            "FROM requetes WHERE t > ? AND statut >= 400 GROUP BY j, h", (maintenant - 30 * 86400,)):
+            if l["j"] is None or l["h"] is None:
+                continue
+            grille_ch[(l["j"] + 6) % 7][l["h"]] += l["n"]
+    chaleur = {"jours": jours_ch, "grille": grille_ch,
+               "max": max((max(r) for r in grille_ch), default=0),
+               "total": sum(sum(r) for r in grille_ch)}
     dispositions = {f: interface.disposition(f) for f in interface.FORMATS}
-    return page(request, "accueil.html", sites=sites, alertes=alertes, top=top, bloquees=bloquees, resume=resume,
+    return page(request, "accueil.html", sites=sites, alertes=alertes, top=top, bloquees=bloquees, resume=resume, chaleur=chaleur,
                 dispositions=dispositions, catalogue=interface.WIDGETS, fonds=interface.FONDS, accents=interface.ACCENTS,
                 flous=interface.FLOUS, audit_dernier=audit.resume(), connexions_recentes=connexions.recentes(6),
                 series=series, pays_visites=pays_visites, carte_jour=carte.donnees(86400), themes=interface.THEMES,

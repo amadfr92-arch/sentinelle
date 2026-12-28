@@ -32,8 +32,9 @@ WIDGETS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "codes": ("Réponses par site", "m", ("m", "l", "xl")),
     "assistant": ("Sentinelle vous dit…", "m", ("s", "m", "l")),
     "carte": ("Carte du monde", "l", ("m", "l", "xl")),
+    "chaleur": ("Carte de chaleur des attaques", "l", ("m", "l", "xl")),
 }
-DEFAUT = ["sites_resume", "temps", "alertes_resume", "dispo", "trafic", "blocages", "assistant", "pays", "codes", "sites",
+DEFAUT = ["sites_resume", "temps", "alertes_resume", "dispo", "trafic", "blocages", "assistant", "pays", "chaleur", "codes", "sites",
           "serveur", "alertes", "activite"]
 FORMATS = ("bureau", "mobile")
 

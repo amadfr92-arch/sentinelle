@@ -1,0 +1,17 @@
+{% from "_icones.html" import icone %}
+<div class="widget-tete"><span class="pastille-ico p-rouge">{{ icone("bouclier") }}</span><h2>Carte de chaleur <small>requêtes suspectes (4xx/5xx) · 30 jours</small></h2></div>
+{% if not chaleur or chaleur.total == 0 %}
+<p class="vide-etat">{{ icone("bouclier") }} Aucune requête suspecte sur les 30 derniers jours.</p>
+{% else %}
+<div class="chaleur">
+  <div class="chaleur-heures" aria-hidden="true">{% for h in [0, 3, 6, 9, 12, 15, 18, 21] %}<span>{{ h }}h</span>{% endfor %}</div>
+  {% for j in range(7) %}
+  <div class="chaleur-ligne"><span class="chaleur-jour">{{ chaleur.jours[j] }}</span>
+    <div class="chaleur-cases">
+    {%- for h in range(24) %}{% set v = chaleur.grille[j][h] %}<i class="chaleur-case" style="--a: {{ '%.3f'|format(0.08 + 0.92 * v / chaleur.max) if v else '0' }}" title="{{ chaleur.jours[j] }} {{ '%02d'|format(h) }} h · {{ v }} requête{{ 's' if v > 1 }}"></i>{%- endfor %}
+    </div>
+  </div>
+  {% endfor %}
+  <p class="chaleur-legende"><span>Moins</span><i class="chaleur-case" style="--a:.12"></i><i class="chaleur-case" style="--a:.4"></i><i class="chaleur-case" style="--a:.7"></i><i class="chaleur-case" style="--a:1"></i><span>Plus · pic {{ chaleur.max }}/h</span></p>
+</div>
+{% endif %}
