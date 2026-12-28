@@ -3,7 +3,7 @@
 {% from "_carte.html" import carte %}
 {% block titre %}Carte du monde{% endblock %}
 {% block contenu %}
-<div class="entete">
+<div class="entete vt-ouvrable">
   <div><h1>Carte du monde</h1><p class="sous">D’où viennent les visites de vos sites, et les attaques</p></div>
   <nav class="segments" aria-label="Période">{% for k, (nom, _) in periodes.items() %}<a href="/carte?periode={{ k }}" {% if periode == k %}aria-current="true"{% endif %}>{{ nom }}</a>{% endfor %}</nav>
 </div>

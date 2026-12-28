@@ -1826,3 +1826,8 @@ html.vt-retour::view-transition-new(root) { animation: vt-retour-entree 320ms cu
 .ptr.tourne .ptr-t:nth-child(24) { opacity: 1; }
 @keyframes ptr-tourne { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ptr.tourne .ptr-ronde { animation-duration: 1.6s; } }
+/* ===== 40. Carte qui s'ouvre en page (facon App Store) : la tuile se deplie dans l'en-tete de sa page ===== */
+.vt-ouvrable { view-transition-name: vt-carte-ouvre; }
+.widget.ouvrable { cursor: pointer; }
+.widget.ouvrable.vt-part { view-transition-name: vt-carte-ouvre; }
+::view-transition-group(vt-carte-ouvre) { animation-duration: .42s; animation-timing-function: cubic-bezier(.2, .72, .2, 1); }

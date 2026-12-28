@@ -2,7 +2,7 @@
 {% from "_icones.html" import icone %}
 {% block titre %}Serveur{% endblock %}
 {% block contenu %}
-<div class="entete"><div><h1>Serveur Proxmox</h1><p class="sous">Relevé en direct par l’API en lecture seule · alerte Telegram au-delà de {{ seuils[0]|int }} % de mémoire, {{ seuils[1]|int }} % de disque, {{ seuils[2]|int }} °C, et quand une machine s’arrête</p></div></div>
+<div class="entete vt-ouvrable"><div><h1>Serveur Proxmox</h1><p class="sous">Relevé en direct par l’API en lecture seule · alerte Telegram au-delà de {{ seuils[0]|int }} % de mémoire, {{ seuils[1]|int }} % de disque, {{ seuils[2]|int }} °C, et quand une machine s’arrête</p></div></div>
 <section class="panneau historique-srv" aria-labelledby="t-hist">
   <div class="widget-tete"><h2 id="t-hist">Historique</h2>
     <nav class="segments" aria-label="Durée">{% for k, n in [("24h", "24 h"), ("7j", "7 jours")] %}<a href="/serveur?historique={{ k }}" {% if historique == k %}aria-current="true"{% endif %}>{{ n }}</a>{% endfor %}</nav></div>

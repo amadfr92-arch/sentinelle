@@ -126,6 +126,25 @@
   // Liens désactivés pendant l'édition (on déplace, on n'ouvre pas).
   bureau.addEventListener("click", (e) => { if (document.body.classList.contains("en-edition") && e.target.closest("a")) e.preventDefault(); }, true);
 
+  // ---- Carte qui s'ouvre en page (App Store) : une tuile s'ouvre sur sa page, en se depliant dans l'en-tete. ----
+  const PAGES = { sites_resume: ["/sites", 1], sites: ["/sites", 1], dispo: ["/sites", 1], temps: ["/sites", 1],
+    alertes_resume: ["/alertes", 1], alertes: ["/alertes", 1], serveur: ["/serveur", 1], carte: ["/carte", 1],
+    pays: ["/carte", 1], blocages: ["/liste-noire", 0], trafic: ["/journal", 0], top: ["/journal", 0],
+    codes: ["/journal", 0], activite: ["/journal", 0], connexions: ["/securite", 0], audit: ["/securite#audit", 0] };
+  Object.keys(PAGES).forEach((id) => parId(id)?.classList.add("ouvrable"));
+  const anime = () => "startViewTransition" in document && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  bureau.addEventListener("click", (e) => {
+    if (document.body.classList.contains("en-edition")) return;
+    if (e.target.closest("a, button, input, label, select")) return;  // laisse agir les liens et boutons internes
+    const w = e.target.closest(".widget"); if (!w) return;
+    const m = PAGES[w.dataset.id]; if (!m) return;
+    const [href, hero] = m;
+    if (hero && anime()) w.classList.add("vt-part");  // la tuile se deplie dans l'en-tete de la page
+    location.href = href;
+  });
+  // Si on revient en arriere (bfcache), on retire le nom de transition pour ne pas le garder colle.
+  addEventListener("pageshow", (ev) => { if (ev.persisted) bureau.querySelectorAll(".vt-part").forEach((w) => w.classList.remove("vt-part")); });
+
   bureau.addEventListener("click", (e) => {
     const b = e.target.closest(".widget-edition button");
     if (!b) return;

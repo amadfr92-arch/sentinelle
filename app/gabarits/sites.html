@@ -4,7 +4,7 @@
 {% block contenu %}
 {% set en_ligne = sites|selectattr("etat.statut", "equalto", "ok")|list|length %}
 {% set en_panne = sites|selectattr("etat.statut", "equalto", "panne")|list|length %}
-<div class="entete">
+<div class="entete vt-ouvrable">
   <div><h1>Sites</h1><p class="sous">{{ sites|length }} site{{ "s" if sites|length > 1 }} surveillé{{ "s" if sites|length > 1 }} · {{ en_ligne }} en ligne{% if en_panne %} · <span class="rouge">{{ en_panne }} en panne</span>{% endif %}</p></div>
   <div class="actions"><a class="bouton" href="#ajouter">{{ icone("plus") }}Ajouter un site</a></div>
 </div>
