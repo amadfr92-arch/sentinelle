@@ -33,7 +33,7 @@ Copie locale, enrichie au fil du temps. « Déjà en place » = fonctionnalité 
 23. Escalade si non vu.
 
 ## Données et visualisations
-24. Carte de chaleur des attaques (jour × heure).
+24. Carte de chaleur des attaques (jour × heure). — *déjà en place (widget, 4xx/5xx sur 30 j).*
 25. Top 10 IP / pays / chemins.
 26. Comparaison semaine vs semaine.
 27. Graphe temps réel plus riche.
